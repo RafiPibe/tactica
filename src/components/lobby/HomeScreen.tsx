@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Bot, Cloud, CloudOff, HelpCircle, Play, Plus, Users, X } from 'lucide-react';
+import { Bot, HelpCircle, Play, Plus, Users, X } from 'lucide-react';
 import { STARTER_CARD } from '@engine/cards.ts';
 import type { TransportMode } from '@/lib/transport';
 import { TactaCardSvg } from '../board/TactaCardSvg';
@@ -30,7 +30,6 @@ export function HomeScreen({
   onClearError,
 }: HomeScreenProps) {
   const [roomCode, setRoomCode] = useState('');
-  const [showSetupModal, setShowSetupModal] = useState(false);
 
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
@@ -52,27 +51,6 @@ export function HomeScreen({
 
       {/* Top status bar */}
       <div className="relative z-10 mb-6 flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowSetupModal(true)}
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium backdrop-blur-md transition ${
-            transportMode === 'supabase'
-              ? 'border-emerald-500/40 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
-              : 'border-cyan-500/30 bg-slate-900/80 text-cyan-200 hover:border-cyan-400/60'
-          }`}
-        >
-          {transportMode === 'supabase' ? (
-            <>
-              <Cloud className="h-3.5 w-3.5" />
-              <span>Online · Supabase Connected</span>
-            </>
-          ) : (
-            <>
-              <CloudOff className="h-3.5 w-3.5 text-amber-400" />
-              <span>Local &amp; Multi-Tab Mode (Setup Supabase Online →)</span>
-            </>
-          )}
-        </button>
 
         <button
           type="button"
@@ -183,54 +161,6 @@ export function HomeScreen({
         )}
       </div>
 
-      {/* Supabase Setup Modal */}
-      {showSetupModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setShowSetupModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-slate-700 bg-[#10131c] p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">Supabase Online Setup</h3>
-              <button
-                type="button"
-                onClick={() => setShowSetupModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="mb-3 text-xs leading-relaxed text-slate-300">
-              All SQL migrations, RLS policies, and the authoritative{' '}
-              <code className="rounded bg-slate-800 px-1 py-0.5 text-cyan-300">room-action</code> Edge
-              Function are ready in <code className="text-slate-200">supabase/</code>. To go live
-              online:
-            </p>
-            <ol className="space-y-2 text-xs text-slate-300">
-              <li>
-                1. Create a free Supabase project and enable{' '}
-                <strong className="text-white">Anonymous Sign-Ins</strong> under Authentication →
-                Providers.
-              </li>
-              <li>
-                2. Link and push from this folder:
-                <pre className="mt-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-black/60 p-3 font-mono text-[11px] text-cyan-300">
-                  {`supabase login\nsupabase link --project-ref YOUR_REF\nsupabase db push\nsupabase functions deploy room-action --no-verify-jwt`}
-                </pre>
-              </li>
-              <li>
-                3. Copy <code className="text-slate-200">.env.example</code> to{' '}
-                <code className="text-slate-200">.env</code> with{' '}
-                <code className="text-cyan-300">VITE_SUPABASE_URL</code> and{' '}
-                <code className="text-cyan-300">VITE_SUPABASE_ANON_KEY</code>, then restart Vite.
-              </li>
-            </ol>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
