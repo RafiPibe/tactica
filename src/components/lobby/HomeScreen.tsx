@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, HelpCircle, Play, Plus, X } from 'lucide-react';
 import { STARTER_CARD } from '@engine/cards.ts';
 import type { TransportMode } from '@/lib/transport';
@@ -6,6 +6,8 @@ import { TactaCardSvg } from '../board/TactaCardSvg';
 
 interface HomeScreenProps {
   transportMode: TransportMode;
+  /** Room code from an invite link, filled in for the player. */
+  inviteCode: string | null;
   displayName: string;
   busy: boolean;
   error: string | null;
@@ -19,6 +21,7 @@ interface HomeScreenProps {
 
 export function HomeScreen({
   transportMode,
+  inviteCode,
   displayName,
   busy,
   error,
@@ -30,6 +33,15 @@ export function HomeScreen({
   onClearError,
 }: HomeScreenProps) {
   const [roomCode, setRoomCode] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Invite links fill in the code and send the player to the name box first
+  useEffect(() => {
+    if (!inviteCode) return;
+    setRoomCode(inviteCode);
+    nameRef.current?.focus();
+    nameRef.current?.select();
+  }, [inviteCode]);
 
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
@@ -80,9 +92,16 @@ export function HomeScreen({
             </div>
           )}
 
+          {inviteCode && (
+            <p className="mb-4 bg-sun px-3 py-2 text-sm font-bold">
+              You're invited to room {inviteCode}. Enter your name, then press Join.
+            </p>
+          )}
+
           <label className="block">
             <span className="mb-1.5 block text-sm font-bold">Your nickname</span>
             <input
+              ref={nameRef}
               type="text"
               value={displayName}
               maxLength={24}

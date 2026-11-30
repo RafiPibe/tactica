@@ -19,6 +19,7 @@ export function App() {
     setDisplayName,
     snapshot,
     onlineUserIds,
+    inviteCode,
     busy,
     error,
     clearError,
@@ -99,14 +100,29 @@ export function App() {
   }, [room?.status]);
 
   // Mid-game leavers keep their seat but drop offline; with no bots, the match can't go on without them.
+  // Every other real person has left (a bot took their seat) or dropped offline
+  const otherPeople = players.filter((p) => p.id !== myPlayer?.id && (!p.isBot || p.hasLeft));
   const othersGone = Boolean(
     room?.status === 'playing' &&
       myPlayer &&
-      players.length > 1 &&
-      players.every(
-        (p) => p.id === myPlayer.id || (!p.isBot && !(p.userId && onlineUserIds.has(p.userId))),
-      ),
+      otherPeople.length > 0 &&
+      otherPeople.every((p) => p.hasLeft || !(p.userId && onlineUserIds.has(p.userId))),
   );
+
+  // "Name left" notice the moment a bot takes over someone's seat
+  const [leftNotice, setLeftNotice] = useState<string | null>(null);
+  const leftIds = players.filter((p) => p.hasLeft).map((p) => p.id).join();
+  const prevLeftIds = useRef(leftIds);
+  useEffect(() => {
+    const before = new Set(prevLeftIds.current.split(','));
+    prevLeftIds.current = leftIds;
+    const newcomer = players.find((p) => p.hasLeft && !before.has(p.id));
+    if (!newcomer) return;
+    setLeftNotice(`${newcomer.displayName} left. A bot is playing their cards.`);
+    const t = window.setTimeout(() => setLeftNotice(null), 4000);
+    return () => window.clearTimeout(t);
+    // players is read only when the set of leavers changes
+  }, [leftIds]);
   const [aloneNotice, setAloneNotice] = useState<'hidden' | 'shown' | 'dismissed'>('hidden');
 
   // Limited Space: the table clears between rounds, so say why
@@ -123,9 +139,11 @@ export function App() {
       setAloneNotice('hidden');
       return;
     }
-    // Grace period so a quick refresh or reconnect doesn't trigger it
-    const t = window.setTimeout(() => setAloneNotice((n) => (n === 'hidden' ? 'shown' : n)), 5000);
+    // Pressing Leave is final; a dropped connection gets a grace period in case it's a quick refresh
+    const delay = otherPeople.every((p) => p.hasLeft) ? 0 : 5000;
+    const t = window.setTimeout(() => setAloneNotice((n) => (n === 'hidden' ? 'shown' : n)), delay);
     return () => window.clearTimeout(t);
+    // otherPeople only matters when othersGone flips
   }, [othersGone]);
 
   // Ensure selectedChoice stays valid when hand has 1 card
@@ -285,6 +303,7 @@ export function App() {
       <>
         <HomeScreen
           transportMode={transportMode}
+          inviteCode={inviteCode}
           displayName={displayName}
           busy={busy}
           error={error}
@@ -457,6 +476,15 @@ export function App() {
         />
       )}
 
+      {leftNotice && (
+        <div
+          role="status"
+          className="how-to-step pointer-events-none fixed left-1/2 top-24 z-40 -translate-x-1/2 bg-black px-4 py-2.5 text-sm font-bold text-white shadow-[6px_6px_0_#162c9a] compact:top-auto compact:bottom-[156px]"
+        >
+          {leftNotice}
+        </div>
+      )}
+
       {roundNotice && (
         <div
           role="status"
@@ -478,8 +506,8 @@ export function App() {
               Everyone else has left
             </h2>
             <p className="mt-2 text-sm font-medium leading-relaxed text-neutral-700">
-              You're the only player still here, so the match can't continue. Wait for them to
-              come back, or head home and start a new game.
+              You're the only person still here. Keep playing against bots, who take over the
+              empty seats, or head home and start a new game.
             </p>
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={leaveRoom} className="bg-sun px-4 py-2 text-sm font-bold">
@@ -490,7 +518,7 @@ export function App() {
                 onClick={() => setAloneNotice('dismissed')}
                 className="border-2 border-black px-4 py-2 text-sm font-bold"
               >
-                Keep waiting
+                Keep playing
               </button>
             </div>
           </div>

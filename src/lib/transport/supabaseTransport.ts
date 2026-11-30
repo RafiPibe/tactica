@@ -109,10 +109,11 @@ export class SupabaseGameTransport implements GameTransport {
     });
   }
 
-  async leaveRoom(roomId: string): Promise<void> {
+  async leaveRoom(roomId: string, targetPlayerId?: string): Promise<void> {
     await invokeAction<{ ok: boolean }>({
       action: 'leave_room',
       roomId,
+      targetPlayerId,
     });
   }
 

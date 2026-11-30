@@ -72,7 +72,10 @@ function loadAllRooms(): Record<string, StoredLocalRoom> {
     for (const r of Object.values(rooms)) {
       r.room.settings = { ...DEFAULT_ROOM_SETTINGS, ...r.room.settings };
       r.room.round ??= 1;
-      for (const p of r.players) p.bankedScore ??= 0;
+      for (const p of r.players) {
+        p.bankedScore ??= 0;
+        p.hasLeft ??= false;
+      }
     }
     return rooms;
   } catch {
@@ -160,6 +163,7 @@ export class LocalGameTransport implements GameTransport {
       cardsRemaining: 0,
       visibleScore: 0,
       bankedScore: 0,
+      hasLeft: false,
     };
 
     const stored: StoredLocalRoom = {
@@ -232,6 +236,7 @@ export class LocalGameTransport implements GameTransport {
       cardsRemaining: 0,
       visibleScore: 0,
       bankedScore: 0,
+      hasLeft: false,
     });
 
     saveAllRooms(all);
@@ -294,6 +299,7 @@ export class LocalGameTransport implements GameTransport {
         cardsRemaining: 0,
         visibleScore: 0,
         bankedScore: 0,
+        hasLeft: false,
       });
     }
 
@@ -347,6 +353,7 @@ export class LocalGameTransport implements GameTransport {
     for (const p of stored.players) {
       p.visibleScore = 0;
       p.bankedScore = 0;
+      p.hasLeft = false;
       p.isReady = true;
     }
     stored.recentMoves = [];
@@ -554,6 +561,7 @@ export class LocalGameTransport implements GameTransport {
       p.cardsRemaining = 0;
       p.visibleScore = 0;
       p.bankedScore = 0;
+      p.hasLeft = false;
       p.isReady = p.isBot || p.userId === stored.room.hostId;
     }
     stored.room.status = 'lobby';
@@ -568,11 +576,34 @@ export class LocalGameTransport implements GameTransport {
     return toSnapshot(stored, userId);
   }
 
-  async leaveRoom(roomId: string): Promise<void> {
+  async leaveRoom(roomId: string, targetPlayerId?: string): Promise<void> {
     const userId = getTabUserId();
     const all = loadAllRooms();
     const stored = all[roomId];
     if (!stored) return;
+
+    // Mid-match: keep the seat and let a bot play it (same rules as the server)
+    if (stored.room.status !== 'lobby') {
+      const seat = targetPlayerId
+        ? stored.players.find((p) => p.id === targetPlayerId)
+        : stored.players.find((p) => p.userId === userId && !p.isBot);
+      if (!seat || seat.isBot) return;
+      if (targetPlayerId) {
+        const isStalledTurn = stored.room.turnOrder[stored.room.currentTurnIndex] === seat.id;
+        const mayTakeOver = stored.room.hostId === userId || seat.userId === stored.room.hostId;
+        if (!isStalledTurn || !mayTakeOver) return;
+      }
+      if (stored.room.hostId === seat.userId) {
+        const nextHost = stored.players.find((p) => !p.isBot && p.userId && p.id !== seat.id);
+        if (nextHost?.userId) stored.room.hostId = nextHost.userId;
+      }
+      seat.isBot = true;
+      seat.userId = null;
+      seat.hasLeft = true;
+      saveAllRooms(all);
+      this.notifyRoomChanged(roomId);
+      return;
+    }
 
     if (stored.room.status === 'lobby') {
       stored.players = stored.players.filter((p) => p.userId !== userId);

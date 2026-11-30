@@ -25,6 +25,8 @@ export function useGameRoom() {
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Room code from an invite link; the home screen fills it in so the player can name themselves first
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
   const botSteppingTurnRef = useRef<number | null>(null);
 
   const setDisplayName = useCallback((name: string) => {
@@ -51,11 +53,7 @@ export function useGameRoom() {
         const params = new URLSearchParams(window.location.search);
         const inviteCode = params.get('room');
         if (inviteCode && inviteCode.trim().length >= 4) {
-          const joined = await transport.joinRoom(inviteCode, loadStoredName());
-          if (!active) return;
-          setSnapshot(joined);
-          sessionStorage.setItem(ACTIVE_ROOM_KEY, joined.room.id);
-          // Clean invite param while keeping address neat
+          setInviteCode(inviteCode.trim().toUpperCase());
           const url = new URL(window.location.href);
           url.searchParams.delete('room');
           window.history.replaceState({}, '', url.toString());
@@ -103,10 +101,7 @@ export function useGameRoom() {
 
     const activePlayerId = snapshot.room.turnOrder[snapshot.room.currentTurnIndex];
     const activePlayer = snapshot.players.find((p) => p.id === activePlayerId);
-    if (!activePlayer || !activePlayer.isBot) {
-      botSteppingTurnRef.current = null;
-      return;
-    }
+    if (!activePlayer) return;
 
     // Host executes bot turns; if host is offline, lowest-seat online human acts as backup
     const isHost = snapshot.room.hostId === userId;
@@ -118,6 +113,22 @@ export function useGameRoom() {
       !hostOnline && onlineHumanSeats.length > 0 && onlineHumanSeats[0].userId === userId;
 
     if (!isHost && !isBackupDriver) return;
+
+    if (!activePlayer.isBot) {
+      botSteppingTurnRef.current = null;
+      // A human whose turn it is dropped offline: after a grace period a bot takes their seat.
+      // Only once presence has synced (we can see ourselves), so a slow start isn't mistaken for a drop.
+      const presenceReady = userId !== null && onlineUserIds.has(userId);
+      const offline = activePlayer.userId !== null && !onlineUserIds.has(activePlayer.userId);
+      if (!presenceReady || !offline) return;
+      const roomId = snapshot.room.id;
+      const takeover = window.setTimeout(() => {
+        transport.leaveRoom(roomId, activePlayer.id).catch(() => {
+          // the next snapshot or presence change re-arms this
+        });
+      }, 20000);
+      return () => window.clearTimeout(takeover);
+    }
 
     const currentTurn = snapshot.room.turnNumber;
     if (botSteppingTurnRef.current === currentTurn) return;
@@ -179,6 +190,7 @@ export function useGameRoom() {
     async (code: string) => {
       const res = await withBusy(() => transport.joinRoom(code, displayName));
       if (res) {
+        setInviteCode(null);
         setSnapshot(res);
         sessionStorage.setItem(ACTIVE_ROOM_KEY, res.room.id);
       }
@@ -243,6 +255,7 @@ export function useGameRoom() {
     setDisplayName,
     snapshot,
     onlineUserIds,
+    inviteCode,
     busy,
     error,
     clearError,

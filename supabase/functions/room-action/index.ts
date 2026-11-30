@@ -77,6 +77,7 @@ interface DbPlayer {
   cards_remaining: number;
   visible_score: number;
   banked_score: number;
+  has_left: boolean;
 }
 
 interface DbBoardCard {
@@ -181,6 +182,7 @@ async function buildSnapshotResponse(
       cardsRemaining: p.cards_remaining,
       visibleScore: p.visible_score,
       bankedScore: p.banked_score ?? 0,
+      hasLeft: p.has_left ?? false,
     })),
     boardCards: (boardRows ?? []).map((b: DbBoardCard) => ({
       id: b.id,
@@ -883,6 +885,7 @@ Deno.serve(async (req: Request) => {
             cards_remaining: 0,
             visible_score: 0,
             banked_score: 0,
+            has_left: false,
             is_ready: p.is_bot || p.user_id === room.host_id,
           })
           .eq('id', p.id);
@@ -922,6 +925,32 @@ Deno.serve(async (req: Request) => {
             .from('room_players')
             .update({ is_ready: true })
             .eq('id', remainingHumans[0].id);
+        }
+        return jsonResponse({ ok: true });
+      }
+
+      // Mid-match: the seat stays so the game can go on, and a bot plays it from now on.
+      // With targetPlayerId, the host hands a disconnected player's stalled turn to a bot
+      // (anyone may do it when the disconnected player is the host).
+      const targetId = typeof payload.targetPlayerId === 'string' ? payload.targetPlayerId : null;
+      const seat = targetId ? players.find((p) => p.id === targetId) : callerSeat;
+      if (room.status !== 'lobby' && seat && !seat.is_bot) {
+        if (targetId) {
+          const isStalledTurn = room.turn_order[room.current_turn_index] === seat.id;
+          const mayTakeOver = room.host_id === user.id || seat.user_id === room.host_id;
+          if (!callerSeat || !isStalledTurn || !mayTakeOver) {
+            return jsonResponse({ error: 'You can only take over the seat whose turn is stalled.' }, 403);
+          }
+        }
+        await admin
+          .from('room_players')
+          .update({ is_bot: true, user_id: null, has_left: true })
+          .eq('id', seat.id);
+        if (room.host_id === seat.user_id) {
+          const nextHost = players.find((p) => !p.is_bot && p.user_id && p.id !== seat.id);
+          if (nextHost) {
+            await admin.from('rooms').update({ host_id: nextHost.user_id }).eq('id', roomId);
+          }
         }
       }
       return jsonResponse({ ok: true });

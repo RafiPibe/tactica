@@ -35,6 +35,8 @@ export interface LobbyPlayer {
   visibleScore: number;
   /** Points kept from finished Limited Space rounds. */
   bankedScore: number;
+  /** Left mid-match; a bot plays this seat now. */
+  hasLeft: boolean;
 }
 
 export interface RecentMove {
@@ -95,7 +97,8 @@ export interface GameTransport {
   ): Promise<RoomSnapshot>;
   stepBot(roomId: string, expectedTurnNumber: number): Promise<RoomSnapshot>;
   rematch(roomId: string): Promise<RoomSnapshot>;
-  leaveRoom(roomId: string): Promise<void>;
+  /** Leave (or, with targetPlayerId, hand a disconnected player's stalled turn to a bot). */
+  leaveRoom(roomId: string, targetPlayerId?: string): Promise<void>;
   subscribeRoom(
     roomId: string,
     onSnapshot: (snapshot: RoomSnapshot) => void,
