@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getLegalPlacementsForCard } from '@engine/rules.ts';
-import type { MoveIntent } from '@engine/types.ts';
+import { COLOR_PALETTE, type MoveIntent } from '@engine/types.ts';
 import { GameBoard } from './components/board/GameBoard';
 import { HowToPlayModal } from './components/common/HowToPlayModal';
 import { GameOverModal } from './components/hud/GameOverModal';
@@ -39,6 +39,10 @@ export function App() {
   const [isolatedRotationDeg, setIsolatedRotationDeg] = useState(0);
   const [showHints, setShowHints] = useState(true);
   const [highlightDotsMode, setHighlightDotsMode] = useState(false);
+  // Drag from hand: `dragging` drives the board, `hiddenChoice` keeps the card out of the hand until the move lands
+  const [dragging, setDragging] = useState(false);
+  const [hiddenChoice, setHiddenChoice] = useState<'top' | 'bottom' | null>(null);
+  const [returnKey, setReturnKey] = useState(0);
 
   const room = snapshot?.room ?? null;
   const players = snapshot?.players ?? [];
@@ -161,6 +165,31 @@ export function App() {
     [busy, submitMove],
   );
 
+  const handleDragStart = useCallback((choice: 'top' | 'bottom') => {
+    setSelectedChoice(choice);
+    setLockedTargetKey(null);
+    setHiddenChoice(choice);
+    setDragging(true);
+  }, []);
+
+  const handleDragTarget = useCallback((key: string | null) => {
+    setLockedTargetKey(key);
+    setVariantIdx(0);
+  }, []);
+
+  const handleDrop = useCallback(
+    async (intent: MoveIntent | null) => {
+      setDragging(false);
+      if (intent) await handleConfirmPlacement(intent);
+      else {
+        setLockedTargetKey(null);
+        setReturnKey((k) => k + 1);
+      }
+      setHiddenChoice(null);
+    },
+    [handleConfirmPlacement],
+  );
+
   const handleCycleVariant = useCallback(() => {
     if (isIsolatedMode) {
       setIsolatedRotationDeg((r) => (r + 45) % 360);
@@ -241,7 +270,7 @@ export function App() {
   }
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#090a0f]">
+    <div className="relative h-screen w-screen overflow-hidden bg-cobalt">
       <Scoreboard
         room={room}
         players={players}
@@ -253,12 +282,12 @@ export function App() {
       />
 
       {error && (
-        <div className="fixed left-1/2 top-24 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-950/90 px-4 py-2 text-xs text-rose-200 shadow-xl">
+        <div className="fixed left-1/2 top-20 z-40 flex -translate-x-1/2 items-center gap-3 bg-[#f0452f] px-4 py-2 text-sm font-semibold text-white shadow-[6px_6px_0_#162c9a]">
           <span>{error}</span>
           <button
             type="button"
             onClick={clearError}
-            className="rounded bg-rose-900/80 px-2 py-0.5 text-[11px] font-semibold"
+            className="bg-white px-2 py-0.5 text-xs font-bold text-black"
           >
             Dismiss
           </button>
@@ -285,24 +314,83 @@ export function App() {
         onSelectTarget={handleSelectTarget}
         onConfirmPlacement={handleConfirmPlacement}
         onClearLocked={() => setLockedTargetKey(null)}
+        dragging={dragging}
+        onDragTarget={handleDragTarget}
+        onDrop={handleDrop}
       />
+
+      {room.status === 'playing' &&
+        (isMyTurn ? (
+          <div
+            key={`turn-${room.turnNumber}`}
+            className="turn-badge intro pointer-events-none fixed z-40 grid h-36 w-36 place-items-center rounded-full bg-sun text-center text-black sm:h-[168px] sm:w-[168px]"
+          >
+            <div>
+              <div className="text-[28px] font-extrabold leading-none sm:text-[32px]">
+                Your
+                <br />
+                turn
+              </div>
+              <div className="mt-1.5 text-xs font-semibold">
+                {myHand?.cardsRemaining ?? myPlayer?.cardsRemaining ?? 0} cards left
+              </div>
+            </div>
+          </div>
+        ) : (
+          activeTurnPlayer && (
+            <div
+              className="turn-badge pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black"
+              style={{ backgroundColor: COLOR_PALETTE[activeTurnPlayer.color].hex }}
+            >
+              <div className="text-sm font-extrabold leading-tight">
+                <span className="line-clamp-2 break-words">{activeTurnPlayer.displayName}</span>
+                is playing
+              </div>
+            </div>
+          )
+        ))}
+
+      {room.status === 'playing' && (
+        <p className="pointer-events-none fixed inset-x-4 bottom-[196px] z-20 text-[15px] font-medium leading-relaxed text-white lg:bottom-8 lg:left-8 lg:right-auto lg:max-w-[360px] [&_kbd]:mx-0.5 [&_kbd]:bg-white [&_kbd]:px-1.5 [&_kbd]:font-[inherit] [&_kbd]:font-extrabold [&_kbd]:text-cobalt">
+          {!isMyTurn ? (
+            <>Watch the table. Your hand is ready for your next turn.</>
+          ) : lockedPlacement ? (
+            <>
+              Press <kbd>Enter</kbd> to place, <kbd>R</kbd> for another angle or <kbd>Esc</kbd> to
+              cancel.
+            </>
+          ) : legalPlacements.length > 0 ? (
+            <>
+              Drag a card from your hand onto a matching shape. Press <kbd>F</kbd> to flip it and{' '}
+              <kbd>Tab</kbd> to switch cards.
+            </>
+          ) : oppositeSideLegalCount > 0 ? (
+            <>
+              This side doesn't fit anywhere. Press <kbd>F</kbd> to flip the card.
+            </>
+          ) : isIsolatedMode ? (
+            <>
+              Nothing on the table matches, so drop the card on any open space. Press <kbd>R</kbd>{' '}
+              to rotate it.
+            </>
+          ) : null}
+        </p>
+      )}
 
       {room.status === 'playing' && (
         <HandDock
           myPlayer={myPlayer}
-          activeTurnPlayer={activeTurnPlayer}
           myHand={myHand}
           isMyTurn={isMyTurn}
           busy={busy}
           selectedChoice={effectiveChoice}
           flipped={flipped}
-          legalCount={legalPlacements.length}
-          oppositeSideLegalCount={oppositeSideLegalCount}
-          isIsolatedMode={isIsolatedMode}
-          isolatedRotationDeg={isolatedRotationDeg}
           lockedPlacement={lockedPlacement}
           lockedVariantCount={lockedPlacementsList.length}
           variantIdx={variantIdx}
+          draggingChoice={hiddenChoice}
+          returnKey={returnKey}
+          onDragStart={handleDragStart}
           onSelectChoice={setSelectedChoice}
           onToggleFlip={() => setFlipped((f) => !f)}
           onCycleVariant={handleCycleVariant}

@@ -1,25 +1,25 @@
-import { Bot, Check, FlipHorizontal2, Layers, RotateCw, X } from 'lucide-react';
-import { getCardDef } from '@engine/cards.ts';
-import { COLOR_PALETTE, type LegalPlacement } from '@engine/types.ts';
+import { useRef, type PointerEvent } from 'react';
+import { Check, FlipHorizontal2, RotateCw, X } from 'lucide-react';
+import type { LegalPlacement, PlayerColor } from '@engine/types.ts';
 import type { LobbyPlayer, PrivateHand } from '@/lib/transport';
 import { TactaCardSvg } from '../board/TactaCardSvg';
 
 interface HandDockProps {
   myPlayer: LobbyPlayer | null;
-  activeTurnPlayer: LobbyPlayer | null;
   myHand: PrivateHand | null;
   isMyTurn: boolean;
   busy: boolean;
   selectedChoice: 'top' | 'bottom';
   flipped: boolean;
-  legalCount: number;
-  oppositeSideLegalCount: number;
-  isIsolatedMode: boolean;
-  isolatedRotationDeg: number;
   lockedPlacement: LegalPlacement | null;
   lockedVariantCount: number;
   variantIdx: number;
+  /** Which hand card is currently being dragged onto the table, if any. */
+  draggingChoice: 'top' | 'bottom' | null;
+  /** Bumped when a dropped card returns to the hand, to replay the return animation. */
+  returnKey: number;
   onSelectChoice: (choice: 'top' | 'bottom') => void;
+  onDragStart: (choice: 'top' | 'bottom') => void;
   onToggleFlip: () => void;
   onCycleVariant: () => void;
   onConfirmLocked: () => void;
@@ -28,20 +28,18 @@ interface HandDockProps {
 
 export function HandDock({
   myPlayer,
-  activeTurnPlayer,
   myHand,
   isMyTurn,
   busy,
   selectedChoice,
   flipped,
-  legalCount,
-  oppositeSideLegalCount,
-  isIsolatedMode,
-  isolatedRotationDeg,
   lockedPlacement,
   lockedVariantCount,
   variantIdx,
+  draggingChoice,
+  returnKey,
   onSelectChoice,
+  onDragStart,
   onToggleFlip,
   onCycleVariant,
   onConfirmLocked,
@@ -49,176 +47,103 @@ export function HandDock({
 }: HandDockProps) {
   if (!myPlayer) return null;
 
-  const palette = COLOR_PALETTE[myPlayer.color];
   const topCardId = myHand?.topCardId ?? null;
   const bottomCardId = myHand?.bottomCardId ?? null;
   const remaining = myHand?.cardsRemaining ?? myPlayer.cardsRemaining;
   const singleFinalCard = remaining === 1 && topCardId !== null;
 
-  const activeCardId =
-    selectedChoice === 'top' ? topCardId ?? bottomCardId : bottomCardId ?? topCardId;
-  const activeCardDef = activeCardId ? getCardDef(activeCardId) : null;
+  const cardProps = {
+    color: myPlayer.color,
+    canDrag: isMyTurn && !busy,
+    returnKey,
+    onSelect: onSelectChoice,
+    onDragStart,
+  };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-3">
-      {/* Turn / Action Prompt Bar */}
-      <div className="pointer-events-auto mb-2 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-800/90 bg-[#0d1018]/92 px-3.5 py-2 shadow-2xl backdrop-blur-md">
-        {isMyTurn ? (
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3">
+      <div className="pointer-events-auto flex items-end gap-4 bg-white p-4 text-black shadow-[8px_8px_0_#162c9a]">
+        {remaining === 0 ? (
+          <p className="px-4 py-3 text-sm font-semibold">
+            You've played all your cards. Waiting for the others to finish.
+          </p>
+        ) : (
           <>
-            <span
-              className="h-2.5 w-2.5 animate-pulse rounded-full"
-              style={{ backgroundColor: palette.hex }}
-            />
-            <span className="text-xs font-bold text-white">Your Turn</span>
+            {topCardId && (
+              <HandCard
+                {...cardProps}
+                choice="top"
+                label={singleFinalCard ? 'Last card' : 'Top'}
+                cardDefId={topCardId}
+                selected={selectedChoice === 'top' || singleFinalCard}
+                flipped={flipped && (selectedChoice === 'top' || singleFinalCard)}
+                hidden={draggingChoice === 'top'}
+              />
+            )}
 
-            {lockedPlacement ? (
-              <div className="flex items-center gap-1.5 border-l border-slate-700 pl-2">
-                {lockedVariantCount > 1 && (
+            <div className="flex h-[120px] w-14 flex-col items-center justify-center bg-black text-white">
+              <span className="text-2xl font-extrabold tabular-nums">{remaining}</span>
+              <span className="text-[11px] font-semibold">left</span>
+            </div>
+
+            {!singleFinalCard && bottomCardId && (
+              <HandCard
+                {...cardProps}
+                choice="bottom"
+                label="Bottom"
+                cardDefId={bottomCardId}
+                selected={selectedChoice === 'bottom'}
+                flipped={flipped && selectedChoice === 'bottom'}
+                hidden={draggingChoice === 'bottom'}
+              />
+            )}
+
+            <div className="flex flex-col gap-2 self-center">
+              {lockedPlacement ? (
+                <>
                   <button
                     type="button"
-                    onClick={onCycleVariant}
+                    onClick={onConfirmLocked}
                     disabled={busy}
-                    className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-700"
-                    title="Cycle orientation (R)"
+                    className="flex items-center justify-center gap-1.5 bg-sun px-4 py-2 text-sm font-bold whitespace-nowrap disabled:opacity-50"
                   >
-                    <RotateCw className="h-3.5 w-3.5" />
-                    Rotate ({(variantIdx % lockedVariantCount) + 1}/{lockedVariantCount})
+                    <Check className="h-4 w-4" />
+                    {busy ? 'Placing…' : 'Place card'}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onConfirmLocked}
-                  disabled={busy}
-                  className="flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  {busy ? 'Placing...' : 'Place Card'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onCancelLocked}
-                  disabled={busy}
-                  className="rounded-lg bg-slate-800 p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
-                  title="Cancel (Esc)"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ) : (
-              <span className="text-xs text-slate-400">
-                {legalCount > 0 ? (
-                  <>
-                    {legalCount} snap{legalCount === 1 ? '' : 's'} available · Click any highlighted
-                    shape
-                  </>
-                ) : oppositeSideLegalCount > 0 ? (
-                  <span className="text-amber-300">
-                    No snaps on {flipped ? 'Mirror' : 'Front'} — Flip (F) unlocks{' '}
-                    {oppositeSideLegalCount}!
-                  </span>
-                ) : isIsolatedMode ? (
-                  <span className="flex items-center gap-2 text-amber-300">
-                    <span>No board match — click empty tabletop</span>
+                  {lockedVariantCount > 1 && (
                     <button
                       type="button"
                       onClick={onCycleVariant}
-                      className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
+                      disabled={busy}
+                      className="flex items-center justify-center gap-1.5 border-2 border-black px-3 py-1.5 text-sm font-semibold whitespace-nowrap"
                     >
-                      <RotateCw className="h-3 w-3" />
-                      {isolatedRotationDeg}° (R)
+                      <RotateCw className="h-4 w-4" />
+                      Rotate {(variantIdx % lockedVariantCount) + 1}/{lockedVariantCount}
                     </button>
-                  </span>
-                ) : (
-                  <span className="text-amber-300">
-                    No snaps available
-                  </span>
-                )}
-              </span>
-            )}
-          </>
-        ) : (
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            {activeTurnPlayer?.isBot && <Bot className="h-3.5 w-3.5 text-cyan-400" />}
-            <span>
-              Waiting for{' '}
-              <strong
-                style={{
-                  color: activeTurnPlayer ? COLOR_PALETTE[activeTurnPlayer.color].text : '#e2e8f0',
-                }}
-              >
-                {activeTurnPlayer?.displayName ?? 'opponent'}
-              </strong>
-              ...
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Main Dock: Top Card | Hidden Stack | Bottom Card | Flip Button */}
-      <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-slate-800/90 bg-[#0b0d14]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md">
-        {remaining === 0 ? (
-          <div className="px-6 py-3 text-xs font-medium text-slate-400">
-            All 18 cards played — waiting for opponents to finish.
-          </div>
-        ) : (
-          <>
-            {/* Top Outermost Card */}
-            {topCardId && (
-              <HandCardButton
-                label={singleFinalCard ? 'FINAL CARD' : 'TOP'}
-                cardDefId={topCardId}
-                color={myPlayer.color}
-                selected={selectedChoice === 'top' || singleFinalCard}
-                flipped={flipped && (selectedChoice === 'top' || singleFinalCard)}
-                onClick={() => onSelectChoice('top')}
-              />
-            )}
-
-            {/* Stacked Hidden Middle Deck */}
-            <div className="flex flex-col items-center justify-center px-1 text-center">
-              <div className="flex h-11 w-9 items-center justify-center rounded-lg border border-slate-700/80 bg-slate-900 shadow-inner">
-                <Layers className="h-4 w-4 text-slate-400" />
-              </div>
-              <span className="mt-1 font-mono text-[11px] font-bold text-slate-300 tabular-nums">
-                {remaining} left
-              </span>
-            </div>
-
-            {/* Bottom Outermost Card */}
-            {!singleFinalCard && bottomCardId && (
-              <HandCardButton
-                label="BOTTOM"
-                cardDefId={bottomCardId}
-                color={myPlayer.color}
-                selected={selectedChoice === 'bottom'}
-                flipped={flipped && selectedChoice === 'bottom'}
-                onClick={() => onSelectChoice('bottom')}
-              />
-            )}
-
-            {/* Flip & Info Controls */}
-            <div className="flex flex-col gap-1.5 border-l border-slate-800 pl-3">
-              <button
-                type="button"
-                onClick={onToggleFlip}
-                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  flipped
-                    ? 'border-purple-400/60 bg-purple-500/20 text-purple-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-500'
-                }`}
-                title="Mirror flip card (F)"
-              >
-                <FlipHorizontal2 className="h-4 w-4" />
-                <span>{flipped ? 'Mirror' : 'Front'}</span>
-                <kbd className="hidden rounded bg-black/40 px-1 text-[10px] text-slate-400 sm:inline">
-                  F
-                </kbd>
-              </button>
-
-              {activeCardDef && (
-                <div className="text-center text-[10px] text-slate-400">
-                  {activeCardDef.name} · {activeCardDef.value} pts
-                </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onCancelLocked}
+                    disabled={busy}
+                    className="flex items-center justify-center gap-1.5 px-3 py-1 text-sm font-semibold text-neutral-600 hover:text-black"
+                  >
+                    <X className="h-4 w-4" />
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onToggleFlip}
+                  aria-pressed={flipped}
+                  className={`flex items-center justify-center gap-1.5 border-2 border-black px-4 py-2 text-sm font-bold whitespace-nowrap ${
+                    flipped ? 'bg-black text-white' : 'bg-white text-black'
+                  }`}
+                  title="Flip card (F)"
+                >
+                  <FlipHorizontal2 className="h-4 w-4" />
+                  {flipped ? 'Flipped' : 'Flip'}
+                </button>
               )}
             </div>
           </>
@@ -228,53 +153,75 @@ export function HandDock({
   );
 }
 
-interface HandCardButtonProps {
+interface HandCardProps {
+  choice: 'top' | 'bottom';
   label: string;
   cardDefId: string;
-  color: keyof typeof COLOR_PALETTE & string;
+  color: PlayerColor;
   selected: boolean;
   flipped: boolean;
-  onClick: () => void;
+  hidden: boolean;
+  canDrag: boolean;
+  returnKey: number;
+  onSelect: (choice: 'top' | 'bottom') => void;
+  onDragStart: (choice: 'top' | 'bottom') => void;
 }
 
-function HandCardButton({
+const DRAG_THRESHOLD_PX = 6;
+
+function HandCard({
+  choice,
   label,
   cardDefId,
   color,
   selected,
   flipped,
-  onClick,
-}: HandCardButtonProps) {
-  const palette = COLOR_PALETTE[color];
+  hidden,
+  canDrag,
+  returnKey,
+  onSelect,
+  onDragStart,
+}: HandCardProps) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+
+  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!canDrag) return;
+    start.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!start.current) return;
+    if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > DRAG_THRESHOLD_PX) {
+      start.current = null;
+      onDragStart(choice);
+    }
+  };
+
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`group relative flex flex-col items-center rounded-xl border p-1.5 transition ${
-        selected
-          ? 'scale-105 bg-slate-900/95 shadow-lg'
-          : 'border-slate-800 bg-slate-950/60 opacity-75 hover:opacity-100'
+      onClick={() => onSelect(choice)}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={() => (start.current = null)}
+      aria-pressed={selected}
+      aria-label={`${label} card`}
+      className={`flex touch-none flex-col items-center gap-1.5 ${canDrag ? 'cursor-grab' : ''} ${
+        selected ? '' : 'opacity-60 hover:opacity-100'
       }`}
-      style={{
-        borderColor: selected ? palette.hex : undefined,
-        boxShadow: selected ? `0 0 18px ${palette.glow}` : undefined,
-      }}
     >
-      <span
-        className={`mb-1 text-[9px] font-extrabold tracking-wider ${
-          selected ? 'text-white' : 'text-slate-400'
+      <div
+        key={hidden ? 'hidden' : returnKey}
+        className={`${hidden ? 'invisible' : returnKey > 0 ? 'hand-return' : ''} ${
+          selected ? 'outline-4 outline-offset-2 outline-sun' : ''
         }`}
       >
-        {label}
-      </span>
-      <svg width={68} height={102} viewBox="-68 -98 136 196">
-        <TactaCardSvg
-          cardDefId={cardDefId}
-          color={color as Exclude<keyof typeof COLOR_PALETTE, 'starter'>}
-          flipped={flipped}
-          showShadow={false}
-        />
-      </svg>
+        <svg width={80} height={120} viewBox="-64 -96 128 192" className="block bg-[#f1f2f6]">
+          <TactaCardSvg cardDefId={cardDefId} color={color} flipped={flipped} showShadow={false} />
+        </svg>
+      </div>
+      <span className="text-xs font-bold">{label}</span>
     </button>
   );
 }

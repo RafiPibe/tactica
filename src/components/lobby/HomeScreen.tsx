@@ -87,11 +87,9 @@ export function HomeScreen({
       {/* Main Card */}
       <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-800/90 bg-[#0d1018]/92 p-7 shadow-2xl backdrop-blur-xl">
         <div className="mb-6 text-center">
-          <h1 className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-5xl font-black tracking-[0.18em] text-transparent">
-            TACTA
-          </h1>
-          <p className="mt-2 text-xs text-slate-400">
-            Flip, twist &amp; overlap neon cards · Claim the most visible dots
+          <h1 className="text-6xl font-extrabold tracking-tight text-white">tactica</h1>
+          <p className="mt-2 text-sm text-slate-300">
+            Overlap cards, cover your rivals' dots and keep the most of yours showing.
           </p>
         </div>
 

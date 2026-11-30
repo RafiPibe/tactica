@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { Eye, EyeOff, LocateFixed, Maximize2, Minus, Plus, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Eye, EyeOff, LocateFixed, Maximize2, Minus, Plus } from 'lucide-react';
 import {
   computeScores,
   isIsolatedRectValid,
@@ -38,7 +38,16 @@ interface GameBoardProps {
   onSelectTarget: (targetBoardCardId: string, targetShapeId: string) => void;
   onConfirmPlacement: (intent: MoveIntent) => void;
   onClearLocked: () => void;
+  /** True while a hand card is being dragged over the table. */
+  dragging: boolean;
+  /** Snap target ("boardCardId:shapeId") under the dragged card, or null when it's floating free. */
+  onDragTarget: (targetKey: string | null) => void;
+  /** Pointer released: the move to play, or null to send the card back to the hand. */
+  onDrop: (intent: MoveIntent | null) => void;
 }
+
+// How close (world units) the dragged card's centre must get to a legal spot to snap into it.
+const SNAP_RADIUS = 80;
 
 export function GameBoard({
   boardCards,
@@ -60,6 +69,9 @@ export function GameBoard({
   onSelectTarget,
   onConfirmPlacement,
   onClearLocked,
+  dragging,
+  onDragTarget,
+  onDrop,
 }: GameBoardProps) {
   const {
     containerRef,
@@ -157,8 +169,14 @@ export function GameBoard({
     return null;
   }, [isMyTurn, isIsolatedMode, lockedTargetKey, hoveredTargetKey, placementsByTargetKey, variantIdx]);
 
+  const [dragWorld, setDragWorld] = useState<Vec2 | null>(null);
+
   // Isolated mode preview
-  const isolatedPreviewPos = isIsolatedMode ? lockedIsolatedPos ?? cursorWorld : null;
+  const isolatedPreviewPos = isIsolatedMode
+    ? dragging
+      ? dragWorld
+      : lockedIsolatedPos ?? cursorWorld
+    : null;
   const isIsolatedValid = useMemo(() => {
     if (!isolatedPreviewPos || !isIsolatedMode) return false;
     return isIsolatedRectValid(
@@ -169,6 +187,57 @@ export function GameBoard({
       settings,
     );
   }, [isolatedPreviewPos, isIsolatedMode, boardCards, isolatedRotationDeg, settings]);
+
+  // Latest values for the window drag listeners without re-subscribing every frame
+  const dropRef = useRef<{ intent: MoveIntent | null }>({ intent: null });
+  dropRef.current.intent = isIsolatedMode
+    ? isIsolatedValid && dragWorld
+      ? {
+          type: 'isolated',
+          cardChoice: selectedChoice,
+          flipped,
+          x: dragWorld.x,
+          y: dragWorld.y,
+          rotationDeg: isolatedRotationDeg,
+        }
+      : null
+    : activePreview?.intent ?? null;
+
+  useEffect(() => {
+    if (!dragging) {
+      setDragWorld(null);
+      return;
+    }
+    let lastKey: string | null = null;
+    const move = (e: PointerEvent) => {
+      const pt = screenToWorld(e.clientX, e.clientY);
+      setDragWorld(pt);
+      if (isIsolatedMode) return;
+      let best: LegalPlacement | null = null;
+      let bestDist = SNAP_RADIUS;
+      for (const p of legalPlacements) {
+        const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+      const key = best ? `${best.targetBoardCardId}:${best.targetShapeId}` : null;
+      if (key !== lastKey) {
+        lastKey = key;
+        onDragTarget(key);
+      }
+    };
+    const up = () => onDrop(dropRef.current.intent);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [dragging, screenToWorld, isIsolatedMode, legalPlacements, onDragTarget, onDrop]);
 
   // Live score delta badge for active preview
   const scoreDeltaTags = useMemo(() => {
@@ -263,7 +332,7 @@ export function GameBoard({
   return (
     <div
       ref={containerRef}
-      className="tacta-grid-bg relative h-full w-full select-none overflow-hidden touch-none"
+      className={`tacta-grid-bg relative h-full w-full select-none overflow-hidden touch-none ${dragging ? 'cursor-grabbing' : ''}`}
       onPointerDown={handlePointerDown}
       onPointerMove={(e) => {
         handlePointerMove(e);
@@ -290,19 +359,19 @@ export function GameBoard({
               width={TABLE_BOUNDS_HALF_W * 2}
               height={TABLE_BOUNDS_HALF_H * 2}
               rx={16}
-              fill="rgba(15, 23, 42, 0.25)"
-              stroke="rgba(56, 189, 248, 0.35)"
+              fill="rgba(22, 44, 154, 0.35)"
+              stroke="rgba(255, 255, 255, 0.5)"
               strokeWidth={2.5}
               strokeDasharray="10 6"
             />
             <text
               x={-TABLE_BOUNDS_HALF_W + 14}
               y={-TABLE_BOUNDS_HALF_H + 22}
-              fill="rgba(148, 163, 184, 0.55)"
-              fontSize={12}
-              fontWeight={600}
+              fill="rgba(255, 255, 255, 0.7)"
+              fontSize={13}
+              fontWeight={700}
             >
-              BOUNDED TABLE AREA
+              Table edge
             </text>
           </g>
         )}
@@ -407,48 +476,55 @@ export function GameBoard({
             />
           </g>
         )}
+
+        {/* Dragged card floating under the pointer when it isn't snapped anywhere */}
+        {dragging && dragWorld && !isIsolatedMode && !activePreview && selectedCardId && myPlayer && (
+          <g pointerEvents="none" opacity={0.85}>
+            <TactaCardSvg
+              cardDefId={selectedCardId}
+              color={myPlayer.color}
+              x={dragWorld.x}
+              y={dragWorld.y}
+              flipped={flipped}
+            />
+          </g>
+        )}
       </svg>
 
       {/* Floating Score Delta Preview Banner */}
       {activePreview && scoreDeltaTags.length > 0 && (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-20 flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-full border border-slate-700/80 bg-[#0d1018]/90 px-3.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
+        <div className="pointer-events-none absolute left-1/2 top-6 z-20 flex -translate-x-1/2 flex-wrap items-center gap-3 bg-white px-4 py-2 text-sm text-black shadow-[6px_6px_0_#162c9a]">
           {scoreDeltaTags.map((t, idx) => (
             <span key={idx} className="flex items-center gap-1.5 font-semibold">
               <span
-                className="h-2 w-2 rounded-full"
+                className="h-3 w-3"
                 style={{ backgroundColor: t.hex }}
               />
-              <span className="text-slate-300">{t.label}:</span>
-              <span className={t.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+              <span>{t.label}</span>
+              <span className="font-extrabold tabular-nums">
                 {t.delta >= 0 ? `+${t.delta}` : t.delta}
               </span>
             </span>
           ))}
           {lockedTargetKey && (
-            <span className="ml-1 border-l border-slate-700 pl-2 text-[11px] text-cyan-300">
-              Click ghost or press Enter to place
+            <span className="border-l-2 border-black pl-3 text-xs font-semibold">
+              {dragging ? 'Let go to place' : 'Press Enter to place'}
             </span>
           )}
         </div>
       )}
 
-      {/* Isolated Fallback Banner */}
-      {isIsolatedMode && isMyTurn && (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-20 -translate-x-1/2 rounded-full border border-amber-500/40 bg-amber-950/85 px-4 py-1.5 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md">
-          No legal shape connections exist for this card — click open space to place isolated (R to rotate)
-        </div>
-      )}
 
       {/* Floating Camera & Hints Controls */}
       <div
-        className="absolute right-3 top-20 z-20 flex flex-col gap-1.5 rounded-xl border border-slate-800 bg-[#0d1018]/85 p-1.5 shadow-xl backdrop-blur-md"
+        className="absolute bottom-6 right-4 z-20 flex flex-col bg-white text-black shadow-[6px_6px_0_#162c9a] max-lg:bottom-auto max-lg:top-1/2 max-lg:-translate-y-1/2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={zoomIn}
           title="Zoom In"
-          className="rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+          className="p-2.5 hover:bg-[#edeff5]"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -456,7 +532,7 @@ export function GameBoard({
           type="button"
           onClick={zoomOut}
           title="Zoom Out"
-          className="rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+          className="p-2.5 hover:bg-[#edeff5]"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -464,7 +540,7 @@ export function GameBoard({
           type="button"
           onClick={() => fitBoard(boardCards)}
           title="Fit Board"
-          className="rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+          className="p-2.5 hover:bg-[#edeff5]"
         >
           <Maximize2 className="h-4 w-4" />
         </button>
@@ -476,33 +552,28 @@ export function GameBoard({
               focusPoint(last.x, last.y);
             }}
             title="Center Last Move"
-            className="rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="p-2.5 hover:bg-[#edeff5]"
           >
             <LocateFixed className="h-4 w-4" />
           </button>
         )}
-        <div className="my-0.5 h-px bg-slate-800" />
+        <div className="h-0.5 bg-black" />
         <button
           type="button"
           onClick={onToggleHints}
           title={showHints ? 'Hide Snap Hints' : 'Show Snap Hints'}
-          className={`rounded-lg p-2 transition ${
-            showHints
-              ? 'bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30'
-              : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-          }`}
+          className={`p-2.5 ${showHints ? 'bg-sun' : 'hover:bg-[#edeff5]'}`}
         >
           {showHints ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
         </button>
       </div>
 
       {/* Confirm isolated button when isolated spot is locked */}
-      {isIsolatedMode && isMyTurn && lockedIsolatedPos && isIsolatedValid && (
+      {isIsolatedMode && isMyTurn && !dragging && lockedIsolatedPos && isIsolatedValid && (
         <div
-          className="absolute bottom-44 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-slate-700 bg-[#0f1320]/95 px-3 py-2 shadow-2xl"
+          className="absolute bottom-52 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 bg-white p-2 text-black shadow-[6px_6px_0_#162c9a]"
           onClick={(e) => e.stopPropagation()}
         >
-          <Sparkles className="h-4 w-4 text-amber-400" />
           <button
             type="button"
             onClick={() =>
@@ -515,14 +586,14 @@ export function GameBoard({
                 rotationDeg: isolatedRotationDeg,
               })
             }
-            className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+            className="bg-sun px-3 py-1.5 text-sm font-bold"
           >
-            Place Isolated Card
+            Place card here
           </button>
           <button
             type="button"
             onClick={() => setLockedIsolatedPos(null)}
-            className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700"
+            className="px-3 py-1.5 text-sm font-semibold"
           >
             Cancel
           </button>

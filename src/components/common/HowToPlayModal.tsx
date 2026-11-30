@@ -19,7 +19,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-white">How to Play Tacta</h2>
+            <h2 className="text-xl font-bold tracking-tight text-white">How to play tactica</h2>
             <p className="text-xs text-slate-400">
               Abstract geometric card-overlapping strategy · 2–6 players
             </p>

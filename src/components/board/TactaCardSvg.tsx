@@ -54,7 +54,8 @@ export function TactaCardSvg({
 }: TactaCardSvgProps) {
   const cardDef = getCardDef(cardDefId);
   const palette = COLOR_PALETTE[color];
-  const strokeHex = isInvalidGhost ? '#ef4444' : palette.hex;
+  const strokeHex = isInvalidGhost ? '#ff3b30' : palette.hex;
+  const SUN = '#f7c41b';
   const isStarter = color === 'starter';
 
   return (
@@ -62,12 +63,12 @@ export function TactaCardSvg({
       {/* Drop shadow for layered physical card depth */}
       {showShadow && !isGhost && (
         <rect
-          x={-CARD_HALF_W + 2}
-          y={-CARD_HALF_H + 4}
+          x={-CARD_HALF_W + 7}
+          y={-CARD_HALF_H + 7}
           width={CARD_W}
           height={CARD_H}
-          rx={9}
-          fill="rgba(0, 0, 0, 0.58)"
+          rx={2}
+          fill="#162c9a"
         />
       )}
 
@@ -78,11 +79,10 @@ export function TactaCardSvg({
           y={-CARD_HALF_H - 4}
           width={CARD_W + 8}
           height={CARD_H + 8}
-          rx={12}
+          rx={4}
           fill="none"
-          stroke={strokeHex}
-          strokeWidth={2}
-          strokeOpacity={0.75}
+          stroke={SUN}
+          strokeWidth={4}
           className="animate-tacta-pulse"
         />
       )}
@@ -93,39 +93,21 @@ export function TactaCardSvg({
         y={-CARD_HALF_H}
         width={CARD_W}
         height={CARD_H}
-        rx={9}
+        rx={2}
         fill={
           isGhost
             ? isInvalidGhost
-              ? 'rgba(239, 68, 68, 0.12)'
-              : 'rgba(13, 16, 24, 0.78)'
-            : '#101219'
-        }
-        stroke={
-          isGhost
-            ? strokeHex
+              ? 'rgba(255, 59, 48, 0.25)'
+              : 'rgba(255, 255, 255, 0.3)'
             : isStarter
-              ? '#e2e8f0'
-              : 'rgba(255, 255, 255, 0.85)'
+              ? '#000000'
+              : '#ffffff'
         }
-        strokeWidth={isGhost ? 2.4 : 1.75}
-        strokeDasharray={isGhost ? '7 4' : undefined}
+        stroke={isGhost ? (isInvalidGhost ? strokeHex : '#ffffff') : 'none'}
+        strokeWidth={isGhost ? 3 : 0}
+        strokeDasharray={isGhost ? '8 5' : undefined}
       />
 
-      {/* Subtle inner pinstripe border */}
-      {!isGhost && (
-        <rect
-          x={-CARD_HALF_W + 4}
-          y={-CARD_HALF_H + 4}
-          width={CARD_W - 8}
-          height={CARD_H - 8}
-          rx={6}
-          fill="none"
-          stroke={isStarter ? 'rgba(255,255,255,0.12)' : strokeHex}
-          strokeOpacity={isStarter ? 1 : 0.25}
-          strokeWidth={1}
-        />
-      )}
 
       {/* Shapes & dots (mirrored horizontally when flipped === true) */}
       <g transform={flipped ? 'scale(-1, 1)' : undefined}>
@@ -135,23 +117,21 @@ export function TactaCardSvg({
           const isHovered = hoveredTargetShapeId === shape.id;
           const isLocked = lockedTargetShapeId === shape.id;
 
-          let fill = hasDots ? palette.softBg : 'rgba(9, 10, 15, 0.65)';
-          let shapeStroke = strokeHex;
-          let shapeStrokeWidth = 2.1;
+          let fill = hasDots ? palette.hex : palette.border;
+          let shapeStroke = 'none';
+          let shapeStrokeWidth = 0;
 
           if (isStarter) {
-            fill = 'rgba(255, 255, 255, 0.05)';
-            shapeStroke = '#f8fafc';
+            fill = hasDots ? '#ffffff' : 'rgba(255, 255, 255, 0.35)';
           }
 
           if (isGhost) {
-            fill = hasDots ? palette.softBg : 'rgba(0,0,0,0.25)';
-            shapeStrokeWidth = 2.2;
+            fill = isInvalidGhost ? 'rgba(255, 59, 48, 0.5)' : palette.hex;
           }
 
           if (isLocked || isHovered) {
-            fill = 'rgba(255, 255, 255, 0.16)';
-            shapeStrokeWidth = 3.2;
+            shapeStroke = SUN;
+            shapeStrokeWidth = 4;
           }
 
           return (
@@ -179,17 +159,17 @@ export function TactaCardSvg({
                 stroke={shapeStroke}
                 strokeWidth={shapeStrokeWidth}
                 strokeLinejoin="round"
-                opacity={isGhost ? 0.92 : 1}
+                opacity={isGhost ? 0.8 : 1}
               />
 
               {/* Legal target hint pulse ring */}
               {isTargetLegal && (showHints || isHovered || isLocked) && (
                 <polygon
                   points={polyPoints(shape)}
-                  fill={isHovered || isLocked ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.06)'}
-                  stroke="#ffffff"
-                  strokeWidth={isHovered || isLocked ? 2.8 : 1.75}
-                  strokeDasharray={isHovered || isLocked ? undefined : '5 3'}
+                  fill="none"
+                  stroke={isHovered || isLocked ? SUN : isStarter ? '#ffffff' : '#000000'}
+                  strokeWidth={isHovered || isLocked ? 4 : 2}
+                  strokeDasharray={isHovered || isLocked ? undefined : '5 4'}
                   strokeLinejoin="round"
                   className={!isHovered && !isLocked ? 'animate-tacta-pulse' : undefined}
                 />
@@ -211,25 +191,15 @@ export function TactaCardSvg({
                         cy={dot.y}
                         r={8.5}
                         fill="none"
-                        stroke="#ffffff"
-                        strokeWidth={1.6}
-                        strokeOpacity={0.85}
+                        stroke={SUN}
+                        strokeWidth={2.4}
                       />
                     )}
                     <circle
                       cx={dot.x}
                       cy={dot.y}
-                      r={4.5}
-                      fill={strokeHex}
-                      stroke="#090a0f"
-                      strokeWidth={1.1}
-                    />
-                    <circle
-                      cx={dot.x - 1}
-                      cy={dot.y - 1}
-                      r={1.4}
-                      fill="#ffffff"
-                      fillOpacity={0.65}
+                      r={4.6}
+                      fill="#000000"
                     />
                   </g>
                 );
@@ -247,9 +217,9 @@ export function TactaCardSvg({
               cx={0}
               cy={0}
               r={21}
-              fill="#090a0f"
-              stroke="#f8fafc"
-              strokeWidth={1.8}
+              fill="#000000"
+              stroke="#ffffff"
+              strokeWidth={2.5}
             />
             <path
               d="M -8 -8 L 8 8 M 8 -8 L -8 8"
@@ -265,10 +235,10 @@ export function TactaCardSvg({
                 cx={0}
                 cy={0}
                 r={17}
-                fill="#0b0d14"
-                stroke={strokeHex}
-                strokeWidth={1.7}
-                strokeOpacity={0.85}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={2}
+                strokeOpacity={isGhost ? 0.5 : 0.85}
               />
             )}
             {cardDef.suit === 'square' && (
@@ -278,20 +248,20 @@ export function TactaCardSvg({
                 width={31}
                 height={31}
                 rx={4}
-                fill="#0b0d14"
-                stroke={strokeHex}
-                strokeWidth={1.7}
-                strokeOpacity={0.85}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={2}
+                strokeOpacity={isGhost ? 0.5 : 0.85}
               />
             )}
             {cardDef.suit === 'triangle' && (
               <polygon
                 points="0,-19 18,13 -18,13"
-                fill="#0b0d14"
-                stroke={strokeHex}
-                strokeWidth={1.7}
+                fill="none"
+                stroke="#000000"
+                strokeWidth={2}
                 strokeLinejoin="round"
-                strokeOpacity={0.85}
+                strokeOpacity={isGhost ? 0.5 : 0.85}
               />
             )}
             <text
@@ -299,9 +269,11 @@ export function TactaCardSvg({
               y={cardDef.suit === 'triangle' ? 4.5 : 1}
               textAnchor="middle"
               dominantBaseline="central"
-              fill="#f8fafc"
+              fill="#000000"
+              fillOpacity={isGhost ? 0.5 : 1}
               fontSize={14}
               fontWeight={800}
+              fontFamily="Syne, sans-serif"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
               {cardDef.value}

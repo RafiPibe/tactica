@@ -13,6 +13,10 @@ interface ScoreboardProps {
   onLeave: () => void;
 }
 
+/**
+ * Collapsed: black strip with each player's colour, name and score (in their colour).
+ * Expanded on hover, keyboard focus or tap: the full white panel with score bars and room details.
+ */
 export function Scoreboard({
   room,
   players,
@@ -23,6 +27,9 @@ export function Scoreboard({
   onLeave,
 }: ScoreboardProps) {
   const [copied, setCopied] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const open = hovered || pinned;
 
   const orderedPlayers =
     room.turnOrder.length > 0
@@ -30,8 +37,8 @@ export function Scoreboard({
           .map((pid) => players.find((p) => p.id === pid))
           .filter((p): p is LobbyPlayer => Boolean(p))
       : players;
-
   const activePlayerId = room.turnOrder[room.currentTurnIndex] ?? null;
+  const topScore = Math.max(1, ...orderedPlayers.map((p) => p.visibleScore));
 
   const lastMove = recentMoves[0];
   const lastMovePlayer = lastMove ? players.find((p) => p.id === lastMove.playerId) : null;
@@ -42,141 +49,117 @@ export function Scoreboard({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // ignore
+      // Clipboard can be blocked; the code is still visible to copy by hand.
     }
   };
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-3">
-      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/90 bg-[#0d1018]/90 px-3 py-2 shadow-2xl backdrop-blur-md">
-        {/* Left: Brand & Room Code */}
-        <div className="flex items-center gap-2.5">
-          <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 bg-clip-text text-sm font-black tracking-widest text-transparent">
-            TACTA
-          </span>
-          <button
-            type="button"
-            onClick={copyRoomCode}
-            title="Copy room code"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2 py-1 text-xs font-mono font-semibold text-slate-300 transition hover:border-cyan-500/50 hover:text-white"
-          >
-            {room.code}
-            {copied ? (
-              <Check className="h-3 w-3 text-emerald-400" />
-            ) : (
-              <Copy className="h-3 w-3 text-slate-400" />
-            )}
-          </button>
-          <span className="hidden text-xs text-slate-500 sm:inline">
-            Turn {room.turnNumber + 1}
-          </span>
-        </div>
+    <aside
+      aria-label="Scores"
+      className="fixed right-4 top-4 z-30 flex min-h-[236px] shadow-[8px_8px_0_#162c9a]"
+      // Mouse-only hover; touch and keyboard use the tap/Enter toggle instead
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHovered(false)}
+    >
+      <div className="flex w-12 items-end justify-center bg-black pb-3 text-white">
+        <span className="rotate-180 text-[34px] font-extrabold leading-none tracking-tight [writing-mode:vertical-rl]">
+          tactica
+        </span>
+      </div>
 
-        {/* Center: Player Score Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        className={`flex flex-col overflow-hidden transition-[width,background-color,color] duration-300 ease-out ${
+          open ? 'w-[300px] bg-white text-black' : 'w-[236px] bg-black text-white'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setPinned((p) => !p)}
+          aria-expanded={open}
+          className="flex flex-col px-4 pb-3 pt-3 text-left"
+        >
           {orderedPlayers.map((p) => {
             const palette = COLOR_PALETTE[p.color];
             const isActive = room.status === 'playing' && p.id === activePlayerId;
-            const isMe = p.id === myPlayerId;
             const isOnline = p.isBot || (p.userId ? onlineUserIds.has(p.userId) : false);
-
             return (
               <div
                 key={p.id}
-                className={`flex items-center gap-2 rounded-xl border px-2.5 py-1 text-xs transition ${
-                  isActive ? 'scale-[1.03] shadow-lg' : 'opacity-85'
-                }`}
-                style={{
-                  borderColor: isActive ? palette.hex : 'rgba(51, 65, 85, 0.7)',
-                  backgroundColor: isActive ? palette.softBg : 'rgba(15, 23, 42, 0.65)',
-                  boxShadow: isActive ? `0 0 14px ${palette.glow}` : undefined,
-                }}
+                className={`border-l-4 py-2 pl-2.5 ${isActive ? 'border-sun' : 'border-transparent'}`}
               >
-                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <div className="flex items-baseline gap-2">
+                  <span className="h-3 w-3 shrink-0 self-center" style={{ backgroundColor: palette.hex }} />
                   <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: palette.hex }}
-                  />
-                  {!isOnline && (
-                    <span
-                      title="Offline"
-                      className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400 ring-1 ring-slate-950"
-                    />
-                  )}
-                </span>
-
-                <span className="flex items-center gap-1 font-semibold text-slate-100">
-                  {p.isBot && <Bot className="h-3 w-3 text-slate-400" />}
-                  <span className="max-w-[84px] truncate">{p.displayName}</span>
-                  {isMe && <span className="text-[10px] text-slate-400">(You)</span>}
-                </span>
-
-                <span
-                  className="rounded-md bg-black/40 px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums"
-                  style={{ color: palette.text }}
-                  title="Visible dots on board"
+                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-[15px] font-bold transition-colors duration-300"
+                    style={{ color: open ? undefined : palette.hex }}
+                  >
+                    {p.isBot && <Bot className="h-3.5 w-3.5 shrink-0" />}
+                    <span className="truncate">{p.displayName}</span>
+                    {p.id === myPlayerId && <span className="text-xs font-semibold opacity-70">(you)</span>}
+                  </span>
+                  <span
+                    className="text-2xl font-extrabold tabular-nums transition-colors duration-300"
+                    style={{ color: open ? undefined : palette.hex }}
+                  >
+                    {p.visibleScore}
+                  </span>
+                </div>
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ${
+                    open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
                 >
-                  {p.visibleScore}
-                </span>
-
-                <span
-                  className="text-[11px] text-slate-400 tabular-nums"
-                  title="Cards remaining in stack"
-                >
-                  {p.cardsRemaining}c
-                </span>
+                  <div className="overflow-hidden">
+                    <div className="mt-1.5 h-2.5 bg-[#edeff5]">
+                      <div
+                        className="h-full transition-[width] duration-500"
+                        style={{ width: `${(p.visibleScore / topScore) * 100}%`, backgroundColor: palette.hex }}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-neutral-600">
+                      {isActive ? 'Playing now, ' : ''}
+                      {p.cardsRemaining} cards left{isOnline ? '' : ', offline'}
+                    </p>
+                  </div>
+                </div>
               </div>
             );
           })}
-        </div>
+        </button>
 
-        {/* Right: Help & Leave */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenHelp}
-            title="Rules & Controls"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onLeave}
-            title="Leave Match"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/15 hover:text-rose-300"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Subtle Last Move Ticker */}
-      {lastMove && lastMovePlayer && (
-        <div className="pointer-events-none flex justify-center">
-          <div className="rounded-full border border-slate-800/80 bg-[#0b0e16]/85 px-3 py-0.5 text-[11px] text-slate-400 backdrop-blur-sm">
-            <span
-              className="font-semibold"
-              style={{ color: COLOR_PALETTE[lastMovePlayer.color].text }}
-            >
-              {lastMovePlayer.displayName}
-            </span>{' '}
-            played <span className="text-slate-300">{lastMove.cardChoice}</span> card
-            {lastMove.flipped ? ' (flipped)' : ''}
-            {Object.entries(lastMove.scoreDeltas).length > 0 && (
-              <span className="ml-1.5 text-slate-500">
-                ·{' '}
-                {Object.entries(lastMove.scoreDeltas)
-                  .map(([pid, d]) => {
-                    const who = players.find((pl) => pl.id === pid)?.displayName ?? 'Player';
-                    return `${who} ${d > 0 ? `+${d}` : d}`;
-                  })
-                  .join(', ')}
-              </span>
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ${
+            open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            {lastMove && lastMovePlayer && (
+              <p className="px-4 pb-3 text-xs font-medium text-neutral-600">
+                Last move: {lastMovePlayer.displayName} played their {lastMove.cardChoice} card
+                {lastMove.flipped ? ' flipped' : ''}.
+              </p>
             )}
+            <div className="flex items-center gap-2 border-t-2 border-black px-4 py-3">
+              <button
+                type="button"
+                onClick={copyRoomCode}
+                title="Copy room code"
+                className="flex items-center gap-1.5 text-sm font-extrabold tracking-wider"
+              >
+                Room {room.code}
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+              <span className="ml-auto text-xs font-semibold">Turn {room.turnNumber + 1}</span>
+              <button type="button" onClick={onOpenHelp} title="How to play" className="p-1 hover:bg-[#edeff5]">
+                <HelpCircle className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={onLeave} title="Leave match" className="p-1 hover:bg-[#edeff5]">
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
-      )}
-    </header>
+      </div>
+    </aside>
   );
 }
