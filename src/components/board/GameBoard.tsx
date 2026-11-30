@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Eye, EyeOff, LocateFixed, Maximize2, Minus, Plus } from 'lucide-react';
+import { Eye, EyeOff, LocateFixed, Maximize2, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
+import { isMuted, setMuted } from '@/lib/sound';
 import {
   computeScores,
   isIsolatedRectValid,
@@ -170,6 +171,7 @@ export function GameBoard({
   }, [isMyTurn, isIsolatedMode, lockedTargetKey, hoveredTargetKey, placementsByTargetKey, variantIdx]);
 
   const [dragWorld, setDragWorld] = useState<Vec2 | null>(null);
+  const [muted, setMutedState] = useState(isMuted);
 
   // Isolated mode preview
   const isolatedPreviewPos = isIsolatedMode
@@ -558,6 +560,18 @@ export function GameBoard({
           </button>
         )}
         <div className="h-0.5 bg-black" />
+        <button
+          type="button"
+          onClick={() => {
+            setMuted(!muted);
+            setMutedState(!muted);
+          }}
+          title={muted ? 'Turn sound on' : 'Mute sound'}
+          aria-pressed={muted}
+          className="p-2.5 hover:bg-[#edeff5]"
+        >
+          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        </button>
         <button
           type="button"
           onClick={onToggleHints}

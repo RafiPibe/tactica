@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getLegalPlacementsForCard } from '@engine/rules.ts';
 import { COLOR_PALETTE, type MoveIntent } from '@engine/types.ts';
 import { GameBoard } from './components/board/GameBoard';
@@ -9,6 +9,7 @@ import { Scoreboard } from './components/hud/Scoreboard';
 import { HomeScreen } from './components/lobby/HomeScreen';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
 import { useGameRoom } from './hooks/useGameRoom';
+import { playSound } from './lib/sound';
 
 export function App() {
   const {
@@ -80,6 +81,42 @@ export function App() {
     setVariantIdx(0);
     setIsolatedRotationDeg(0);
   }, [room?.turnNumber, selectedChoice, flipped]);
+
+  // Sound cues for things every player sees: cards landing, turn changes, game end
+  const boardCount = boardCards.length;
+  const prevBoardCount = useRef(boardCount);
+  useEffect(() => {
+    if (boardCount > prevBoardCount.current && prevBoardCount.current > 0) playSound('place');
+    prevBoardCount.current = boardCount;
+  }, [boardCount]);
+
+  useEffect(() => {
+    if (activeTurnPlayerId) playSound(isMyTurn ? 'yourTurn' : 'otherTurn');
+  }, [activeTurnPlayerId, room?.turnNumber, isMyTurn]);
+
+  useEffect(() => {
+    if (room?.status === 'finished') playSound('gameOver');
+  }, [room?.status]);
+
+  // Mid-game leavers keep their seat but drop offline; with no bots, the match can't go on without them.
+  const othersGone = Boolean(
+    room?.status === 'playing' &&
+      myPlayer &&
+      players.length > 1 &&
+      players.every(
+        (p) => p.id === myPlayer.id || (!p.isBot && !(p.userId && onlineUserIds.has(p.userId))),
+      ),
+  );
+  const [aloneNotice, setAloneNotice] = useState<'hidden' | 'shown' | 'dismissed'>('hidden');
+  useEffect(() => {
+    if (!othersGone) {
+      setAloneNotice('hidden');
+      return;
+    }
+    // Grace period so a quick refresh or reconnect doesn't trigger it
+    const t = window.setTimeout(() => setAloneNotice((n) => (n === 'hidden' ? 'shown' : n)), 5000);
+    return () => window.clearTimeout(t);
+  }, [othersGone]);
 
   // Ensure selectedChoice stays valid when hand has 1 card
   const effectiveChoice: 'top' | 'bottom' = useMemo(() => {
@@ -166,6 +203,7 @@ export function App() {
   );
 
   const handleDragStart = useCallback((choice: 'top' | 'bottom') => {
+    playSound('pickup');
     setSelectedChoice(choice);
     setLockedTargetKey(null);
     setHiddenChoice(choice);
@@ -173,6 +211,7 @@ export function App() {
   }, []);
 
   const handleDragTarget = useCallback((key: string | null) => {
+    if (key) playSound('snap');
     setLockedTargetKey(key);
     setVariantIdx(0);
   }, []);
@@ -184,6 +223,7 @@ export function App() {
       else {
         setLockedTargetKey(null);
         setReturnKey((k) => k + 1);
+        playSound('return');
       }
       setHiddenChoice(null);
     },
@@ -211,6 +251,7 @@ export function App() {
       if (key === 'f') {
         e.preventDefault();
         setFlipped((v) => !v);
+        playSound('flip');
       } else if (key === 'r') {
         e.preventDefault();
         handleCycleVariant();
@@ -339,7 +380,8 @@ export function App() {
         ) : (
           activeTurnPlayer && (
             <div
-              className="turn-badge pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black"
+              key={`turn-${room.turnNumber}`}
+              className="turn-badge intro pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black"
               style={{ backgroundColor: COLOR_PALETTE[activeTurnPlayer.color].hex }}
             >
               <div className="text-sm font-extrabold leading-tight">
@@ -392,13 +434,46 @@ export function App() {
           returnKey={returnKey}
           onDragStart={handleDragStart}
           onSelectChoice={setSelectedChoice}
-          onToggleFlip={() => setFlipped((f) => !f)}
+          onToggleFlip={() => {
+            setFlipped((f) => !f);
+            playSound('flip');
+          }}
           onCycleVariant={handleCycleVariant}
           onConfirmLocked={() => {
             if (lockedPlacement) handleConfirmPlacement(lockedPlacement.intent);
           }}
           onCancelLocked={() => setLockedTargetKey(null)}
         />
+      )}
+
+      {aloneNotice === 'shown' && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+          <div
+            role="alertdialog"
+            aria-labelledby="alone-title"
+            className="w-full max-w-sm bg-white p-6 text-black shadow-[10px_10px_0_#162c9a]"
+          >
+            <h2 id="alone-title" className="text-2xl font-extrabold">
+              Everyone else has left
+            </h2>
+            <p className="mt-2 text-sm font-medium leading-relaxed text-neutral-700">
+              You're the only player still here, so the match can't continue. Wait for them to
+              come back, or head home and start a new game.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={leaveRoom} className="bg-sun px-4 py-2 text-sm font-bold">
+                Back to home
+              </button>
+              <button
+                type="button"
+                onClick={() => setAloneNotice('dismissed')}
+                className="border-2 border-black px-4 py-2 text-sm font-bold"
+              >
+                Keep waiting
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <GameOverModal

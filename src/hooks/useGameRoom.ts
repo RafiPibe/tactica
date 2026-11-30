@@ -131,7 +131,7 @@ export function useGameRoom() {
         botSteppingTurnRef.current = null;
         setError(err instanceof Error ? err.message : 'Bot turn failed');
       }
-    }, 650);
+    }, 1600); // long enough for the turn popup to play before the bot moves
 
     return () => window.clearTimeout(timer);
   }, [snapshot, userId, onlineUserIds, transport]);
