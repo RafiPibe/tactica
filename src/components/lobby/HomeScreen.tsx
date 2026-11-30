@@ -55,22 +55,22 @@ export function HomeScreen({
       <button
         type="button"
         onClick={onOpenHelp}
-        className="absolute right-5 top-5 z-10 flex items-center gap-1.5 bg-white px-3 py-2 text-sm font-bold text-black shadow-[5px_5px_0_#162c9a]"
+        className="absolute right-5 top-5 z-20 flex items-center gap-1.5 bg-white px-3 py-2 text-sm font-bold text-black shadow-[5px_5px_0_#162c9a] compact:right-2.5 compact:top-2.5 compact:px-2.5 compact:py-1.5 compact:text-xs"
       >
         <HelpCircle className="h-4 w-4" />
         How to play
       </button>
 
-      <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 md:grid-cols-[1fr_440px]">
+      <div className="relative z-10 grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,440px)] compact:gap-6">
         <div className="text-white">
-          <div className="mb-6 h-20 w-20 rounded-full bg-sun" aria-hidden />
-          <h1 className="text-6xl font-extrabold leading-[0.9] tracking-tight sm:text-7xl lg:text-8xl">tactica</h1>
-          <p className="mt-5 max-w-sm text-lg font-medium leading-relaxed">
+          <div className="mb-6 h-20 w-20 rounded-full bg-sun compact:mb-3 compact:h-12 compact:w-12" aria-hidden />
+          <h1 className="text-6xl font-extrabold leading-[0.9] tracking-tight sm:text-7xl lg:text-8xl compact:text-5xl">tactica</h1>
+          <p className="mt-5 max-w-sm text-lg font-medium leading-relaxed compact:mt-3 compact:text-sm">
             Overlap cards, cover your rivals' dots and keep the most of yours showing.
           </p>
         </div>
 
-        <div className="bg-white p-6 text-black shadow-[10px_10px_0_#162c9a]">
+        <div className="bg-white p-6 text-black shadow-[10px_10px_0_#162c9a] compact:p-4">
           {error && (
             <div className="mb-4 flex items-center justify-between gap-2 bg-[#f0452f] px-3 py-2 text-sm font-semibold text-white">
               <span>{error}</span>
@@ -97,23 +97,23 @@ export function HomeScreen({
               type="button"
               onClick={onCreateRoom}
               disabled={busy}
-              className="flex items-center justify-center gap-2 whitespace-nowrap bg-sun px-3 py-3 text-sm font-extrabold disabled:opacity-50"
+              className="flex items-center justify-center gap-2 whitespace-nowrap bg-sun px-3 py-3 text-sm font-extrabold compact:px-2 compact:text-xs disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 compact:hidden" />
               Create lobby
             </button>
             <button
               type="button"
               onClick={onQuickSolo}
               disabled={busy}
-              className="flex items-center justify-center gap-2 whitespace-nowrap bg-black px-3 py-3 text-sm font-extrabold text-white disabled:opacity-50"
+              className="flex items-center justify-center gap-2 whitespace-nowrap bg-black px-3 py-3 text-sm font-extrabold text-white compact:px-2 compact:text-xs disabled:opacity-50"
             >
-              <Bot className="h-4 w-4" />
+              <Bot className="h-4 w-4 compact:hidden" />
               Solo vs bot
             </button>
           </div>
 
-          <form onSubmit={handleJoin} className="mt-6 border-t-2 border-black pt-5">
+          <form onSubmit={handleJoin} className="mt-6 border-t-2 border-black pt-5 compact:mt-4 compact:pt-3">
             <span className="mb-1.5 block text-sm font-bold">Join a friend's game</span>
             <div className="flex gap-2">
               <input

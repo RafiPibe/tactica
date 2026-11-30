@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Phones: narrow portrait screens or short landscape screens */
+@custom-variant compact {
+  @media (max-width: 639px), (max-height: 520px) {
+    @slot;
+  }
+}
+
 @theme {
   --color-cobalt: #2340c8;
   --color-cobalt-deep: #162c9a;
@@ -40,11 +47,17 @@
   0% { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
   14% { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.6); opacity: 1; }
   52% { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.6); opacity: 1; }
-  100% { left: 32px; top: 32px; transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { left: var(--badge-inset); top: var(--badge-inset); transform: translate(0, 0) scale(1); opacity: 1; }
 }
 .turn-badge {
-  left: 32px;
-  top: 32px;
+  --badge-inset: 32px;
+  left: var(--badge-inset);
+  top: var(--badge-inset);
+}
+@media (max-width: 639px), (max-height: 520px) {
+  .turn-badge {
+    --badge-inset: 10px;
+  }
 }
 .turn-badge.intro {
   animation: turn-badge-intro 1.9s cubic-bezier(0.65, 0, 0.35, 1) both;

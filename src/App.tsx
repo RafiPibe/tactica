@@ -312,7 +312,7 @@ export function App() {
   }
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-cobalt">
+    <div className="relative h-dvh w-screen overflow-hidden bg-cobalt">
       <Scoreboard
         room={room}
         players={players}
@@ -365,15 +365,15 @@ export function App() {
         (isMyTurn ? (
           <div
             key={`turn-${room.turnNumber}`}
-            className="turn-badge intro pointer-events-none fixed z-40 grid h-36 w-36 place-items-center rounded-full bg-sun text-center text-black sm:h-[168px] sm:w-[168px]"
+            className="turn-badge intro pointer-events-none fixed z-40 grid h-[168px] w-[168px] place-items-center rounded-full bg-sun text-center text-black compact:h-20 compact:w-20"
           >
             <div>
-              <div className="text-[28px] font-extrabold leading-none sm:text-[32px]">
+              <div className="text-[32px] font-extrabold leading-none compact:text-base">
                 Your
                 <br />
                 turn
               </div>
-              <div className="mt-1.5 text-xs font-semibold">
+              <div className="mt-1.5 text-xs font-semibold compact:hidden">
                 {myHand?.cardsRemaining ?? myPlayer?.cardsRemaining ?? 0} cards left
               </div>
             </div>
@@ -382,10 +382,10 @@ export function App() {
           activeTurnPlayer && (
             <div
               key={`turn-${room.turnNumber}`}
-              className="turn-badge intro pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black"
+              className="turn-badge intro pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black compact:h-20 compact:w-20 compact:p-2"
               style={{ backgroundColor: COLOR_PALETTE[activeTurnPlayer.color].hex }}
             >
-              <div className="text-sm font-extrabold leading-tight">
+              <div className="text-sm font-extrabold leading-tight compact:text-[11px]">
                 <span className="line-clamp-2 break-words">{activeTurnPlayer.displayName}</span>
                 is playing
               </div>
@@ -394,7 +394,7 @@ export function App() {
         ))}
 
       {room.status === 'playing' && (
-        <p className="pointer-events-none fixed inset-x-4 bottom-[196px] z-20 text-[15px] font-medium leading-relaxed text-white lg:bottom-8 lg:left-8 lg:right-auto lg:max-w-[360px] [&_kbd]:mx-0.5 [&_kbd]:bg-white [&_kbd]:px-1.5 [&_kbd]:font-[inherit] [&_kbd]:font-extrabold [&_kbd]:text-cobalt">
+        <p className="pointer-events-none fixed inset-x-4 bottom-[196px] z-20 compact:hidden text-[15px] font-medium leading-relaxed text-white lg:bottom-8 lg:left-8 lg:right-auto lg:max-w-[360px] [&_kbd]:mx-0.5 [&_kbd]:bg-white [&_kbd]:px-1.5 [&_kbd]:font-[inherit] [&_kbd]:font-extrabold [&_kbd]:text-cobalt">
           {!isMyTurn ? (
             <>Watch the table. Your hand is ready for your next turn.</>
           ) : lockedPlacement ? (
@@ -448,11 +448,11 @@ export function App() {
       )}
 
       {aloneNotice === 'shown' && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto bg-black/50 p-4">
           <div
             role="alertdialog"
             aria-labelledby="alone-title"
-            className="w-full max-w-sm bg-white p-6 text-black shadow-[10px_10px_0_#162c9a]"
+            className="m-auto w-full max-w-sm bg-white p-6 text-black shadow-[10px_10px_0_#162c9a]"
           >
             <h2 id="alone-title" className="text-2xl font-extrabold">
               Everyone else has left

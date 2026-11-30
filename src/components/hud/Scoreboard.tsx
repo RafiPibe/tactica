@@ -56,12 +56,12 @@ export function Scoreboard({
   return (
     <aside
       aria-label="Scores"
-      className="fixed right-4 top-4 z-30 flex min-h-[236px] shadow-[8px_8px_0_#162c9a]"
+      className="fixed right-4 top-4 z-30 flex min-h-[236px] shadow-[8px_8px_0_#162c9a] compact:right-2.5 compact:top-2.5 compact:min-h-0 compact:shadow-[5px_5px_0_#162c9a]"
       // Mouse-only hover; touch and keyboard use the tap/Enter toggle instead
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(true)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && setHovered(false)}
     >
-      <div className="flex w-12 items-end justify-center bg-black pb-3 text-white">
+      <div className="flex w-12 items-end justify-center bg-black pb-3 text-white compact:hidden">
         <span className="rotate-180 text-[34px] font-extrabold leading-none tracking-tight [writing-mode:vertical-rl]">
           tactica
         </span>
@@ -69,14 +69,14 @@ export function Scoreboard({
 
       <div
         className={`flex flex-col overflow-hidden transition-[width,background-color,color] duration-300 ease-out ${
-          open ? 'w-[300px] bg-white text-black' : 'w-[236px] bg-black text-white'
+          open ? 'w-[300px] bg-white text-black compact:w-[250px]' : 'w-[236px] bg-black text-white compact:w-[150px]'
         }`}
       >
         <button
           type="button"
           onClick={() => setPinned((p) => !p)}
           aria-expanded={open}
-          className="flex flex-col px-4 pb-3 pt-3 text-left"
+          className="flex flex-col px-4 pb-3 pt-3 text-left compact:px-2.5 compact:py-1.5"
         >
           {orderedPlayers.map((p) => {
             const palette = COLOR_PALETTE[p.color];
@@ -85,20 +85,20 @@ export function Scoreboard({
             return (
               <div
                 key={p.id}
-                className={`border-l-4 py-2 pl-2.5 ${isActive ? 'border-sun' : 'border-transparent'}`}
+                className={`border-l-4 py-2 pl-2.5 compact:py-1 compact:pl-1.5 ${isActive ? 'border-sun' : 'border-transparent'}`}
               >
                 <div className="flex items-baseline gap-2">
                   <span className="h-3 w-3 shrink-0 self-center" style={{ backgroundColor: palette.hex }} />
                   <span
-                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-[15px] font-bold transition-colors duration-300"
+                    className="flex min-w-0 flex-1 items-center gap-1 truncate text-[15px] font-bold transition-colors duration-300 compact:text-[13px]"
                     style={{ color: open ? undefined : palette.hex }}
                   >
                     {p.isBot && <Bot className="h-3.5 w-3.5 shrink-0" />}
                     <span className="truncate">{p.displayName}</span>
-                    {p.id === myPlayerId && <span className="text-xs font-semibold opacity-70">(you)</span>}
+                    {p.id === myPlayerId && <span className="text-xs font-semibold opacity-70 compact:hidden">(you)</span>}
                   </span>
                   <span
-                    className="text-2xl font-extrabold tabular-nums transition-colors duration-300"
+                    className="text-2xl font-extrabold tabular-nums transition-colors duration-300 compact:text-lg"
                     style={{ color: open ? undefined : palette.hex }}
                   >
                     {p.visibleScore}

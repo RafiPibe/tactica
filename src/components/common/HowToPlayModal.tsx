@@ -68,12 +68,12 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
     'absolute top-1/2 z-10 grid h-14 w-14 -translate-y-1/2 place-items-center rounded-full bg-sun text-black shadow-[4px_4px_0_#162c9a] transition disabled:pointer-events-none disabled:opacity-0';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#162c9a]/75 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-[#162c9a]/75 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="how-to-title"
-        className="relative w-full max-w-3xl bg-white text-black shadow-[10px_10px_0_#162c9a]"
+        className="relative m-auto w-full max-w-3xl bg-white text-black shadow-[10px_10px_0_#162c9a]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Progress: one segment per step, each jumps to its step */}
@@ -117,7 +117,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
 
           <div
             key={step}
-            className="how-to-step grid h-[clamp(200px,42vh,380px)] place-items-center overflow-hidden bg-cobalt"
+            className="how-to-step grid h-[clamp(140px,40vh,380px)] place-items-center overflow-hidden bg-cobalt"
             onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
             onTouchEnd={(e) => {
               if (touchX.current === null) return;

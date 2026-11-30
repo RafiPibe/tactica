@@ -61,8 +61,8 @@ export function HandDock({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3">
-      <div className="pointer-events-auto flex items-end gap-4 bg-white p-4 text-black shadow-[8px_8px_0_#162c9a]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 compact:bottom-2">
+      <div className="pointer-events-auto flex items-end gap-4 bg-white p-4 text-black shadow-[8px_8px_0_#162c9a] compact:gap-2.5 compact:p-2.5 compact:shadow-[5px_5px_0_#162c9a]">
         {remaining === 0 ? (
           <p className="px-4 py-3 text-sm font-semibold">
             You've played all your cards. Waiting for the others to finish.
@@ -81,8 +81,8 @@ export function HandDock({
               />
             )}
 
-            <div className="flex h-[120px] w-14 flex-col items-center justify-center bg-black text-white">
-              <span className="text-2xl font-extrabold tabular-nums">{remaining}</span>
+            <div className="flex h-[120px] w-14 flex-col items-center justify-center bg-black text-white compact:h-[84px] compact:w-10">
+              <span className="text-2xl font-extrabold tabular-nums compact:text-lg">{remaining}</span>
               <span className="text-[11px] font-semibold">left</span>
             </div>
 
@@ -98,14 +98,14 @@ export function HandDock({
               />
             )}
 
-            <div className="flex flex-col gap-2 self-center">
+            <div className="flex flex-col gap-2 self-center compact:gap-1.5">
               {lockedPlacement ? (
                 <>
                   <button
                     type="button"
                     onClick={onConfirmLocked}
                     disabled={busy}
-                    className="flex items-center justify-center gap-1.5 bg-sun px-4 py-2 text-sm font-bold whitespace-nowrap disabled:opacity-50"
+                    className="flex items-center justify-center gap-1.5 bg-sun px-4 py-2 text-sm font-bold whitespace-nowrap compact:px-2.5 compact:py-1.5 compact:text-xs disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" />
                     {busy ? 'Placing…' : 'Place card'}
@@ -115,7 +115,7 @@ export function HandDock({
                       type="button"
                       onClick={onCycleVariant}
                       disabled={busy}
-                      className="flex items-center justify-center gap-1.5 border-2 border-black px-3 py-1.5 text-sm font-semibold whitespace-nowrap"
+                      className="flex items-center justify-center gap-1.5 border-2 border-black px-3 py-1.5 text-sm font-semibold whitespace-nowrap compact:px-2 compact:py-1 compact:text-xs"
                     >
                       <RotateCw className="h-4 w-4" />
                       Rotate {(variantIdx % lockedVariantCount) + 1}/{lockedVariantCount}
@@ -125,7 +125,7 @@ export function HandDock({
                     type="button"
                     onClick={onCancelLocked}
                     disabled={busy}
-                    className="flex items-center justify-center gap-1.5 px-3 py-1 text-sm font-semibold text-neutral-600 hover:text-black"
+                    className="flex items-center justify-center gap-1.5 px-3 py-1 text-sm font-semibold text-neutral-600 compact:py-0.5 compact:text-xs hover:text-black"
                   >
                     <X className="h-4 w-4" />
                     Cancel
@@ -136,7 +136,7 @@ export function HandDock({
                   type="button"
                   onClick={onToggleFlip}
                   aria-pressed={flipped}
-                  className={`flex items-center justify-center gap-1.5 border-2 border-black px-4 py-2 text-sm font-bold whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1.5 border-2 border-black px-4 py-2 text-sm font-bold whitespace-nowrap compact:px-2.5 compact:py-1.5 compact:text-xs ${
                     flipped ? 'bg-black text-white' : 'bg-white text-black'
                   }`}
                   title="Flip card (F)"
@@ -207,7 +207,7 @@ function HandCard({
       onPointerUp={() => (start.current = null)}
       aria-pressed={selected}
       aria-label={`${label} card`}
-      className={`flex touch-none flex-col items-center gap-1.5 ${canDrag ? 'cursor-grab' : ''} ${
+      className={`flex touch-none flex-col items-center gap-1.5 compact:gap-1 ${canDrag ? 'cursor-grab' : ''} ${
         selected ? '' : 'opacity-60 hover:opacity-100'
       }`}
     >
@@ -217,11 +217,11 @@ function HandCard({
           selected ? 'outline-4 outline-offset-2 outline-sun' : ''
         }`}
       >
-        <svg width={80} height={120} viewBox="-64 -96 128 192" className="block bg-[#f1f2f6]">
+        <svg width={80} height={120} viewBox="-64 -96 128 192" className="block bg-[#f1f2f6] compact:h-[84px] compact:w-14">
           <TactaCardSvg cardDefId={cardDefId} color={color} flipped={flipped} showShadow={false} />
         </svg>
       </div>
-      <span className="text-xs font-bold">{label}</span>
+      <span className="text-xs font-bold compact:text-[11px]">{label}</span>
     </button>
   );
 }

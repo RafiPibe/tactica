@@ -212,7 +212,9 @@ export function GameBoard({
     }
     let lastKey: string | null = null;
     const move = (e: PointerEvent) => {
-      const pt = screenToWorld(e.clientX, e.clientY);
+      // On touch, hold the card above the fingertip so you can see where it's going
+      const lift = e.pointerType === 'touch' ? 70 : 0;
+      const pt = screenToWorld(e.clientX, e.clientY - lift);
       setDragWorld(pt);
       if (isIsolatedMode) return;
       let best: LegalPlacement | null = null;
@@ -495,7 +497,7 @@ export function GameBoard({
 
       {/* Floating Score Delta Preview Banner */}
       {activePreview && scoreDeltaTags.length > 0 && (
-        <div className="pointer-events-none absolute left-1/2 top-6 z-20 flex -translate-x-1/2 flex-wrap items-center gap-3 bg-white px-4 py-2 text-sm text-black shadow-[6px_6px_0_#162c9a]">
+        <div className="pointer-events-none absolute left-1/2 top-6 z-20 flex -translate-x-1/2 flex-wrap items-center gap-3 bg-white px-4 py-2 text-sm text-black shadow-[6px_6px_0_#162c9a] compact:top-auto compact:bottom-[156px] compact:w-max compact:max-w-[calc(100vw-24px)] compact:gap-2 compact:px-2.5 compact:py-1 compact:text-xs">
           {scoreDeltaTags.map((t, idx) => (
             <span key={idx} className="flex items-center gap-1.5 font-semibold">
               <span
@@ -519,14 +521,14 @@ export function GameBoard({
 
       {/* Floating Camera & Hints Controls */}
       <div
-        className="absolute bottom-6 right-4 z-20 flex flex-col bg-white text-black shadow-[6px_6px_0_#162c9a] max-lg:bottom-auto max-lg:top-1/2 max-lg:-translate-y-1/2"
+        className="absolute bottom-6 right-4 z-20 flex flex-col bg-white text-black shadow-[6px_6px_0_#162c9a] max-lg:bottom-auto max-lg:top-1/2 max-lg:-translate-y-1/2 compact:right-2.5 compact:shadow-[4px_4px_0_#162c9a]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={zoomIn}
           title="Zoom In"
-          className="p-2.5 hover:bg-[#edeff5]"
+          className="p-2.5 hover:bg-[#edeff5] compact:hidden"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -534,7 +536,7 @@ export function GameBoard({
           type="button"
           onClick={zoomOut}
           title="Zoom Out"
-          className="p-2.5 hover:bg-[#edeff5]"
+          className="p-2.5 hover:bg-[#edeff5] compact:hidden"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -554,7 +556,7 @@ export function GameBoard({
               focusPoint(last.x, last.y);
             }}
             title="Center Last Move"
-            className="p-2.5 hover:bg-[#edeff5]"
+            className="p-2.5 hover:bg-[#edeff5] compact:hidden"
           >
             <LocateFixed className="h-4 w-4" />
           </button>
@@ -585,7 +587,7 @@ export function GameBoard({
       {/* Confirm isolated button when isolated spot is locked */}
       {isIsolatedMode && isMyTurn && !dragging && lockedIsolatedPos && isIsolatedValid && (
         <div
-          className="absolute bottom-52 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 bg-white p-2 text-black shadow-[6px_6px_0_#162c9a]"
+          className="absolute bottom-52 left-1/2 z-30 compact:bottom-[128px] flex -translate-x-1/2 items-center gap-2 bg-white p-2 text-black shadow-[6px_6px_0_#162c9a]"
           onClick={(e) => e.stopPropagation()}
         >
           <button

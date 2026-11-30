@@ -44,8 +44,8 @@ export function GameOverModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#162c9a]/70 p-4">
-      <div className="relative w-full max-w-md pt-20">
+    <div className="fixed inset-0 z-40 flex overflow-y-auto bg-[#162c9a]/70 p-4">
+      <div className="relative m-auto w-full max-w-md pt-20">
         {/* Winner disc overlapping the panel, like the in-game turn badge */}
         <div
           className="absolute left-1/2 top-0 z-10 grid h-40 w-40 -translate-x-1/2 place-items-center rounded-full p-4 text-center text-black"
