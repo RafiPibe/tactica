@@ -17,6 +17,8 @@ export interface RoomInfo {
   currentTurnIndex: number;
   turnNumber: number;
   winnerIds: string[];
+  /** Current round (Limited Space plays several; other modes stay at 1). */
+  round: number;
   createdAt: string;
 }
 
@@ -31,6 +33,8 @@ export interface LobbyPlayer {
   isReady: boolean;
   cardsRemaining: number;
   visibleScore: number;
+  /** Points kept from finished Limited Space rounds. */
+  bankedScore: number;
 }
 
 export interface RecentMove {

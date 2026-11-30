@@ -2,6 +2,7 @@ import { useRef, type PointerEvent } from 'react';
 import { Check, FlipHorizontal2, RotateCw, X } from 'lucide-react';
 import type { LegalPlacement, PlayerColor } from '@engine/types.ts';
 import type { LobbyPlayer, PrivateHand } from '@/lib/transport';
+import { cardColorOf } from '@engine/modes.ts';
 import { TactaCardSvg } from '../board/TactaCardSvg';
 
 interface HandDockProps {
@@ -218,7 +219,7 @@ function HandCard({
         }`}
       >
         <svg width={80} height={120} viewBox="-64 -96 128 192" className="block bg-[#f1f2f6] compact:h-[84px] compact:w-14">
-          <TactaCardSvg cardDefId={cardDefId} color={color} flipped={flipped} showShadow={false} />
+          <TactaCardSvg cardDefId={cardDefId} color={cardColorOf(cardDefId, color)} flipped={flipped} showShadow={false} />
         </svg>
       </div>
       <span className="text-xs font-bold compact:text-[11px]">{label}</span>

@@ -1,6 +1,7 @@
 import { Bot, Check, Copy, HelpCircle, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { COLOR_PALETTE } from '@engine/types.ts';
+import { LIMITED_SPACE_ROUNDS } from '@engine/modes.ts';
 import type { LobbyPlayer, RecentMove, RoomInfo } from '@/lib/transport';
 
 interface ScoreboardProps {
@@ -38,7 +39,9 @@ export function Scoreboard({
           .filter((p): p is LobbyPlayer => Boolean(p))
       : players;
   const activePlayerId = room.turnOrder[room.currentTurnIndex] ?? null;
-  const topScore = Math.max(1, ...orderedPlayers.map((p) => p.visibleScore));
+  // Limited Space adds up rounds; elsewhere bankedScore stays 0
+  const total = (p: LobbyPlayer) => p.bankedScore + p.visibleScore;
+  const topScore = Math.max(1, ...orderedPlayers.map(total));
 
   const lastMove = recentMoves[0];
   const lastMovePlayer = lastMove ? players.find((p) => p.id === lastMove.playerId) : null;
@@ -101,7 +104,7 @@ export function Scoreboard({
                     className="text-2xl font-extrabold tabular-nums transition-colors duration-300 compact:text-lg"
                     style={{ color: open ? undefined : palette.hex }}
                   >
-                    {p.visibleScore}
+                    {total(p)}
                   </span>
                 </div>
                 <div
@@ -113,7 +116,7 @@ export function Scoreboard({
                     <div className="mt-1.5 h-2.5 bg-[#edeff5]">
                       <div
                         className="h-full transition-[width] duration-500"
-                        style={{ width: `${(p.visibleScore / topScore) * 100}%`, backgroundColor: palette.hex }}
+                        style={{ width: `${(total(p) / topScore) * 100}%`, backgroundColor: palette.hex }}
                       />
                     </div>
                     <p className="mt-1 text-xs font-medium text-neutral-600">
@@ -149,7 +152,11 @@ export function Scoreboard({
                 Room {room.code}
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
-              <span className="ml-auto text-xs font-semibold">Turn {room.turnNumber + 1}</span>
+              <span className="ml-auto text-xs font-semibold">
+                {room.settings.mode === 'limited'
+                  ? `Round ${room.round} of ${LIMITED_SPACE_ROUNDS}`
+                  : `Turn ${room.turnNumber + 1}`}
+              </span>
               <button type="button" onClick={onOpenHelp} title="How to play" className="p-1 hover:bg-[#edeff5]">
                 <HelpCircle className="h-4 w-4" />
               </button>

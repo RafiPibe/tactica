@@ -25,11 +25,15 @@ export function GameOverModal({
 }: GameOverModalProps) {
   if (room.status !== 'finished') return null;
 
-  const ranked = [...players].sort((a, b) => b.visibleScore - a.visibleScore);
+  const total = (p: LobbyPlayer) => p.bankedScore + p.visibleScore;
+  const ranked = [...players].sort((a, b) => total(b) - total(a));
   const winnerSet = new Set(room.winnerIds);
   const winners = ranked.filter((p) => winnerSet.has(p.id));
-  const topScore = Math.max(1, ranked[0]?.visibleScore ?? 0);
-  const winnerColor = winners.length === 1 ? COLOR_PALETTE[winners[0].color].hex : '#f7c41b';
+  const topScore = Math.max(1, ranked[0] ? total(ranked[0]) : 0);
+  // Team Play: every winner shares one colour, so it's a team win rather than a tie
+  const teamWin = winners.length > 1 && winners.every((w) => w.color === winners[0].color);
+  const winnerColor =
+    winners.length === 1 || teamWin ? COLOR_PALETTE[winners[0].color].hex : '#f7c41b';
 
   // Slim bar while the board shows which dots survived
   if (inspecting) {
@@ -52,7 +56,13 @@ export function GameOverModal({
           style={{ backgroundColor: winnerColor }}
         >
           <div className="text-2xl font-extrabold leading-tight">
-            {winners.length > 1 ? (
+            {teamWin ? (
+              <>
+                Team {COLOR_PALETTE[winners[0].color].label}
+                <br />
+                wins
+              </>
+            ) : winners.length > 1 ? (
               'Tie game'
             ) : (
               <>
@@ -65,7 +75,9 @@ export function GameOverModal({
 
         <div className="bg-white px-6 pb-6 pt-24 text-black shadow-[10px_10px_0_#162c9a]">
           <p className="mb-4 text-center text-sm font-medium text-neutral-600">
-            Final score is every dot still showing on the table.
+            {room.settings.mode === 'limited'
+              ? 'Final score is the dots showing at the end of all 3 rounds, added up.'
+              : 'Final score is every dot still showing on the table.'}
           </p>
 
           <ol className="space-y-3">
@@ -79,11 +91,11 @@ export function GameOverModal({
                     <span className="truncate">{p.displayName}</span>
                     {p.isBot && <span className="text-xs font-semibold text-neutral-500">bot</span>}
                   </span>
-                  <span className="text-2xl font-extrabold tabular-nums">{p.visibleScore}</span>
+                  <span className="text-2xl font-extrabold tabular-nums">{total(p)}</span>
                   <div className="col-start-2 col-end-4 mt-1 h-2.5 bg-[#edeff5]">
                     <div
                       className="h-full"
-                      style={{ width: `${(p.visibleScore / topScore) * 100}%`, backgroundColor: palette.hex }}
+                      style={{ width: `${(total(p) / topScore) * 100}%`, backgroundColor: palette.hex }}
                     />
                   </div>
                 </li>

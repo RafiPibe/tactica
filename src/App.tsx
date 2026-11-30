@@ -108,6 +108,16 @@ export function App() {
       ),
   );
   const [aloneNotice, setAloneNotice] = useState<'hidden' | 'shown' | 'dismissed'>('hidden');
+
+  // Limited Space: the table clears between rounds, so say why
+  const [roundNotice, setRoundNotice] = useState<number | null>(null);
+  const currentRound = room?.status === 'playing' ? room.round : 1;
+  useEffect(() => {
+    if (currentRound <= 1) return;
+    setRoundNotice(currentRound);
+    const t = window.setTimeout(() => setRoundNotice(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [currentRound]);
   useEffect(() => {
     if (!othersGone) {
       setAloneNotice('hidden');
@@ -445,6 +455,16 @@ export function App() {
           }}
           onCancelLocked={() => setLockedTargetKey(null)}
         />
+      )}
+
+      {roundNotice && (
+        <div
+          role="status"
+          className="how-to-step pointer-events-none fixed left-1/2 top-6 z-40 -translate-x-1/2 bg-white px-5 py-3 text-center text-black shadow-[6px_6px_0_#162c9a] compact:top-auto compact:bottom-[156px]"
+        >
+          <div className="text-xl font-extrabold">Round {roundNotice} of 3</div>
+          <div className="text-sm font-medium text-neutral-600">Scores are banked. New suit, fresh table.</div>
+        </div>
       )}
 
       {aloneNotice === 'shown' && (

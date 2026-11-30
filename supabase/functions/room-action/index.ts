@@ -3,12 +3,17 @@ import {
   ALL_COLORS,
   DEFAULT_ROOM_SETTINGS,
   STARTER_CARD,
+  cardColorOf,
+  cardDefIdOf,
   chooseBotMove,
+  colorLimit,
   computeScores,
-  determineFirstPlayerIndex,
-  getDeckCardIds,
-  pickUnusedColor,
-  shuffleDeck,
+  hasNextRound,
+  lobbyStartError,
+  pickColorFor,
+  planRound,
+  recolorForMode,
+  scoreForColor,
   validateMove,
   type BoardCard,
   type MoveIntent,
@@ -56,6 +61,7 @@ interface DbRoom {
   current_turn_index: number;
   turn_number: number;
   winner_ids: string[];
+  round: number;
   created_at: string;
 }
 
@@ -70,6 +76,7 @@ interface DbPlayer {
   is_ready: boolean;
   cards_remaining: number;
   visible_score: number;
+  banked_score: number;
 }
 
 interface DbBoardCard {
@@ -159,6 +166,7 @@ async function buildSnapshotResponse(
       currentTurnIndex: room.current_turn_index ?? 0,
       turnNumber: room.turn_number ?? 0,
       winnerIds: room.winner_ids ?? [],
+      round: room.round ?? 1,
       createdAt: room.created_at,
     },
     players: typedPlayers.map((p) => ({
@@ -172,6 +180,7 @@ async function buildSnapshotResponse(
       isReady: p.is_ready,
       cardsRemaining: p.cards_remaining,
       visibleScore: p.visible_score,
+      bankedScore: p.banked_score ?? 0,
     })),
     boardCards: (boardRows ?? []).map((b: DbBoardCard) => ({
       id: b.id,
@@ -199,6 +208,41 @@ async function buildSnapshotResponse(
   };
 }
 
+function roomSettings(room: DbRoom): RoomSettings {
+  return { ...DEFAULT_ROOM_SETTINGS, ...(room.settings ?? {}) };
+}
+
+/** Clears the table and deals a fresh round; returns the turn order and first player. */
+async function dealRound(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  roomId: string,
+  settings: RoomSettings,
+  players: DbPlayer[],
+  round: number,
+) {
+  const bySeat = [...players].sort((a, b) => a.seat_index - b.seat_index);
+  const plan = planRound(settings, bySeat, round);
+
+  await admin.from('board_cards').delete().eq('room_id', roomId);
+  await admin.from('player_decks').delete().eq('room_id', roomId);
+  await admin.from('board_cards').insert({
+    room_id: roomId,
+    z_index: 0,
+    owner_player_id: null,
+    color: 'starter',
+    card_def_id: STARTER_CARD.id,
+    x: 0,
+    y: 0,
+    rotation_deg: 0,
+    flipped: false,
+  });
+  await admin.from('player_decks').insert(
+    bySeat.map((p) => ({ room_id: roomId, player_id: p.id, card_ids: plan.decks[p.id] })),
+  );
+  return plan;
+}
+
 async function commitValidatedMove(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -212,14 +256,9 @@ async function commitValidatedMove(
   const topCardId = deckCards[0] ?? null;
   const bottomCardId = deckCards[deckCards.length - 1] ?? null;
   const engineBoard = toEngineBoard(boardRows);
+  const settings = roomSettings(room);
 
-  const validation = validateMove(
-    engineBoard,
-    topCardId,
-    bottomCardId,
-    intent,
-    { ...DEFAULT_ROOM_SETTINGS, ...(room.settings ?? {}) },
-  );
+  const validation = validateMove(engineBoard, topCardId, bottomCardId, intent, settings);
 
   if (!validation.valid) {
     throw new Error(validation.error);
@@ -235,7 +274,7 @@ async function commitValidatedMove(
   }
 
   const nextZ = engineBoard.reduce((max, c) => Math.max(max, c.zIndex), 0) + 1;
-  const beforeScores = computeScores(engineBoard).byPlayer;
+  const beforeScores = computeScores(engineBoard).byColor;
 
   const { data: insertedCard, error: insertErr } = await admin
     .from('board_cards')
@@ -243,8 +282,8 @@ async function commitValidatedMove(
       room_id: room.id,
       z_index: nextZ,
       owner_player_id: activePlayer.id,
-      color: activePlayer.color,
-      card_def_id: validation.placement.cardDefId,
+      color: cardColorOf(validation.placement.cardDefId, activePlayer.color),
+      card_def_id: cardDefIdOf(validation.placement.cardDefId),
       x: validation.placement.x,
       y: validation.placement.y,
       rotation_deg: validation.placement.rotationDeg,
@@ -272,10 +311,10 @@ async function commitValidatedMove(
     },
   ];
 
-  const afterScores = computeScores(updatedEngineBoard).byPlayer;
+  const afterScores = computeScores(updatedEngineBoard).byColor;
   const scoreDeltas: Record<string, number> = {};
   for (const p of players) {
-    const delta = (afterScores[p.id] ?? 0) - (beforeScores[p.id] ?? 0);
+    const delta = scoreForColor(afterScores, p.color) - scoreForColor(beforeScores, p.color);
     if (delta !== 0) scoreDeltas[p.id] = delta;
   }
 
@@ -295,7 +334,7 @@ async function commitValidatedMove(
       .from('room_players')
       .update({
         cards_remaining: rem,
-        visible_score: afterScores[p.id] ?? 0,
+        visible_score: scoreForColor(afterScores, p.color),
       })
       .eq('id', p.id);
   }
@@ -306,7 +345,7 @@ async function commitValidatedMove(
     turn_number: nextTurnNumber,
     player_id: activePlayer.id,
     card_choice: intent.cardChoice,
-    card_def_id: validation.placement.cardDefId,
+    card_def_id: cardDefIdOf(validation.placement.cardDefId),
     flipped: validation.placement.flipped,
     placement: validation.placement,
     score_deltas: scoreDeltas,
@@ -329,12 +368,30 @@ async function commitValidatedMove(
 
   let nextStatus: 'playing' | 'finished' = 'playing';
   let winnerIds: string[] = [];
-  if (!hasNextPlayer) {
+  let nextRound = room.round ?? 1;
+  let turnOrderUpdate: string[] = turnOrder;
+
+  if (!hasNextPlayer && hasNextRound(settings, nextRound)) {
+    // Limited Space: bank this round's dots and deal the next suit
+    const banked = players.map((p) => ({
+      ...p,
+      banked_score: (p.banked_score ?? 0) + scoreForColor(afterScores, p.color),
+    }));
+    nextRound += 1;
+    const plan = await dealRound(admin, room.id, settings, banked, nextRound);
+    for (const p of banked) {
+      await admin
+        .from('room_players')
+        .update({ banked_score: p.banked_score, visible_score: 0, cards_remaining: plan.decks[p.id].length })
+        .eq('id', p.id);
+    }
+    turnOrderUpdate = plan.turnOrder;
+    nextTurnIndex = plan.firstIndex;
+  } else if (!hasNextPlayer) {
     nextStatus = 'finished';
-    const topScore = Math.max(...players.map((p) => afterScores[p.id] ?? 0));
-    winnerIds = players
-      .filter((p) => (afterScores[p.id] ?? 0) === topScore)
-      .map((p) => p.id);
+    const total = (p: DbPlayer) => (p.banked_score ?? 0) + scoreForColor(afterScores, p.color);
+    const topScore = Math.max(...players.map(total));
+    winnerIds = players.filter((p) => total(p) === topScore).map((p) => p.id);
   }
 
   const { data: lockedRoom, error: lockErr } = await admin
@@ -343,6 +400,8 @@ async function commitValidatedMove(
       status: nextStatus,
       current_turn_index: nextTurnIndex,
       turn_number: nextTurnNumber,
+      turn_order: turnOrderUpdate,
+      round: nextRound,
       winner_ids: winnerIds,
       updated_at: new Date().toISOString(),
     })
@@ -485,7 +544,10 @@ Deno.serve(async (req: Request) => {
       let nextSeat = 0;
       while (usedSeats.has(nextSeat) && nextSeat < maxPlayers) nextSeat++;
 
-      const nextColor = pickUnusedColor(typedPlayers.map((p) => p.color));
+      const nextColor = pickColorFor(
+        { ...DEFAULT_ROOM_SETTINGS, ...(room.settings ?? {}) },
+        typedPlayers.map((p) => p.color),
+      );
 
       const { error: insertErr } = await admin.from('room_players').insert({
         room_id: room.id,
@@ -562,6 +624,18 @@ Deno.serve(async (req: Request) => {
           .from('rooms')
           .update({ settings: nextSettings, updated_at: new Date().toISOString() })
           .eq('id', roomId);
+        if (nextSettings.mode !== roomSettings(room).mode) {
+          const recolored = recolorForMode(
+            nextSettings,
+            [...players].sort((a, b) => a.seat_index - b.seat_index),
+          );
+          for (const p of players) {
+            if (recolored[p.id] !== p.color) {
+              await admin.from('room_players').update({ color: recolored[p.id] }).eq('id', p.id);
+              p.color = recolored[p.id];
+            }
+          }
+        }
       }
 
       if (patch.addBot && isHost) {
@@ -572,7 +646,7 @@ Deno.serve(async (req: Request) => {
         const usedSeats = new Set(players.map((p) => p.seat_index));
         let nextSeat = 0;
         while (usedSeats.has(nextSeat) && nextSeat < maxPlayers) nextSeat++;
-        const nextColor = pickUnusedColor(players.map((p) => p.color));
+        const nextColor = pickColorFor(roomSettings(room), players.map((p) => p.color));
         const botCount = players.filter((p) => p.is_bot).length + 1;
 
         await admin.from('room_players').insert({
@@ -614,11 +688,11 @@ Deno.serve(async (req: Request) => {
       if (patch.color && ALL_COLORS.includes(patch.color)) {
         const targetPlayerId = isHost && patch.targetPlayerId ? patch.targetPlayerId : callerSeat?.id;
         if (targetPlayerId) {
-          const takenByOther = players.some(
+          const others = players.filter(
             (p) => p.color === patch.color && p.id !== targetPlayerId,
-          );
-          if (takenByOther) {
-            return jsonResponse({ error: 'That neon color is already taken.' }, 400);
+          ).length;
+          if (others >= colorLimit(roomSettings(room))) {
+            return jsonResponse({ error: 'That colour is already taken.' }, 400);
           }
           await admin
             .from('room_players')
@@ -638,8 +712,10 @@ Deno.serve(async (req: Request) => {
       if (room.status !== 'lobby') {
         return jsonResponse({ error: 'Game has already started.' }, 400);
       }
-      if (players.length < 2) {
-        return jsonResponse({ error: 'Need at least 2 players (human or bot) to start.' }, 400);
+      const settings = roomSettings(room);
+      const startError = lobbyStartError(settings, players);
+      if (startError) {
+        return jsonResponse({ error: startError }, 400);
       }
 
       const unreadyHuman = players.find(
@@ -652,60 +728,28 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, ...(room.settings ?? {}) };
-      const baseDeck = getDeckCardIds(settings.deckMode);
-
-      await admin.from('board_cards').delete().eq('room_id', roomId);
       await admin.from('game_moves').delete().eq('room_id', roomId);
-      await admin.from('player_decks').delete().eq('room_id', roomId);
-
-      const dealtPlayers: Array<{ id: string; topCardId: string; bottomCardId: string }> = [];
-
+      const plan = await dealRound(admin, roomId, settings, players, 1);
       for (const p of players) {
-        const shuffled = shuffleDeck(baseDeck);
-        await admin.from('player_decks').insert({
-          room_id: roomId,
-          player_id: p.id,
-          card_ids: shuffled,
-        });
         await admin
           .from('room_players')
           .update({
-            cards_remaining: shuffled.length,
+            cards_remaining: plan.decks[p.id].length,
             visible_score: 0,
+            banked_score: 0,
             is_ready: true,
           })
           .eq('id', p.id);
-
-        dealtPlayers.push({
-          id: p.id,
-          topCardId: shuffled[0],
-          bottomCardId: shuffled[shuffled.length - 1],
-        });
       }
-
-      const firstPlayerIdx = determineFirstPlayerIndex(dealtPlayers);
-      const turnOrder = players.map((p) => p.id);
-
-      await admin.from('board_cards').insert({
-        room_id: roomId,
-        z_index: 0,
-        owner_player_id: null,
-        color: 'starter',
-        card_def_id: STARTER_CARD.id,
-        x: 0,
-        y: 0,
-        rotation_deg: 0,
-        flipped: false,
-      });
 
       await admin
         .from('rooms')
         .update({
           status: 'playing',
-          turn_order: turnOrder,
-          current_turn_index: firstPlayerIdx,
+          turn_order: plan.turnOrder,
+          current_turn_index: plan.firstIndex,
           turn_number: 0,
+          round: 1,
           winner_ids: [],
           updated_at: new Date().toISOString(),
         })
@@ -794,7 +838,7 @@ Deno.serve(async (req: Request) => {
       const deckCards = (deckRow?.card_ids as string[] | undefined) ?? [];
       const topCardId = deckCards[0] ?? null;
       const bottomCardId = deckCards[deckCards.length - 1] ?? null;
-      const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, ...(room.settings ?? {}) };
+      const settings = roomSettings(room);
 
       const botIntent = chooseBotMove(
         toEngineBoard((boardRows ?? []) as DbBoardCard[]),
@@ -838,6 +882,7 @@ Deno.serve(async (req: Request) => {
           .update({
             cards_remaining: 0,
             visible_score: 0,
+            banked_score: 0,
             is_ready: p.is_bot || p.user_id === room.host_id,
           })
           .eq('id', p.id);
@@ -850,6 +895,7 @@ Deno.serve(async (req: Request) => {
           turn_order: [],
           current_turn_index: 0,
           turn_number: 0,
+          round: 1,
           winner_ids: [],
           updated_at: new Date().toISOString(),
         })

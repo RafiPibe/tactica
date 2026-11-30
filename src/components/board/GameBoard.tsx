@@ -17,6 +17,7 @@ import {
 } from '@engine/types.ts';
 import type { LobbyPlayer } from '@/lib/transport';
 import { useBoardCamera } from '@/hooks/useBoardCamera';
+import { cardColorOf } from '@engine/modes.ts';
 import { TactaCardSvg } from './TactaCardSvg';
 
 interface GameBoardProps {
@@ -246,14 +247,14 @@ export function GameBoard({
   // Live score delta badge for active preview
   const scoreDeltaTags = useMemo(() => {
     if (!activePreview || !myPlayer) return [];
-    const before = computeScores(boardCards).byPlayer;
+    const before = computeScores(boardCards).byColor;
     const simulated: BoardCard[] = [
       ...boardCards,
       {
         id: '__preview__',
         zIndex: maxZIndex + 1,
         ownerId: myPlayer.id,
-        color: myPlayer.color,
+        color: cardColorOf(activePreview.cardDefId, myPlayer.color),
         cardDefId: activePreview.cardDefId,
         x: activePreview.x,
         y: activePreview.y,
@@ -261,19 +262,21 @@ export function GameBoard({
         flipped: activePreview.flipped,
       },
     ];
-    const after = computeScores(simulated).byPlayer;
+    const after = computeScores(simulated).byColor;
     const tags: Array<{ label: string; delta: number; hex: string }> = [];
 
-    const myDelta = (after[myPlayer.id] ?? 0) - (before[myPlayer.id] ?? 0);
     tags.push({
       label: 'You',
-      delta: myDelta,
+      delta: after[myPlayer.color] - before[myPlayer.color],
       hex: COLOR_PALETTE[myPlayer.color].hex,
     });
 
+    // One tag per colour (teammates share theirs)
+    const seen = new Set<string>([myPlayer.color]);
     for (const p of players) {
-      if (p.id === myPlayer.id) continue;
-      const d = (after[p.id] ?? 0) - (before[p.id] ?? 0);
+      if (seen.has(p.color)) continue;
+      seen.add(p.color);
+      const d = after[p.color] - before[p.color];
       if (d !== 0) {
         tags.push({
           label: p.displayName,
@@ -439,7 +442,7 @@ export function GameBoard({
           >
             <TactaCardSvg
               cardDefId={activePreview.cardDefId}
-              color={myPlayer.color}
+              color={cardColorOf(activePreview.cardDefId, myPlayer.color)}
               x={activePreview.x}
               y={activePreview.y}
               rotationDeg={activePreview.rotationDeg}
@@ -469,7 +472,7 @@ export function GameBoard({
           >
             <TactaCardSvg
               cardDefId={selectedCardId}
-              color={myPlayer.color}
+              color={cardColorOf(selectedCardId ?? '', myPlayer.color)}
               x={isolatedPreviewPos.x}
               y={isolatedPreviewPos.y}
               rotationDeg={isolatedRotationDeg}
@@ -486,7 +489,7 @@ export function GameBoard({
           <g pointerEvents="none" opacity={0.85}>
             <TactaCardSvg
               cardDefId={selectedCardId}
-              color={myPlayer.color}
+              color={cardColorOf(selectedCardId ?? '', myPlayer.color)}
               x={dragWorld.x}
               y={dragWorld.y}
               flipped={flipped}

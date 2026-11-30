@@ -413,17 +413,14 @@ export const ALL_CARDS_BY_ID: Record<string, CardDef> = Object.fromEntries(
 );
 
 export function getCardDef(cardDefId: string): CardDef {
-  const card = ALL_CARDS_BY_ID[cardDefId];
+  // Hand cards may carry their deck colour ("tacta_06@pink", see modes.ts)
+  const card = ALL_CARDS_BY_ID[cardDefId.split('@')[0]];
   if (!card) {
     throw new Error(`Unknown Tacta card definition: ${cardDefId}`);
   }
   return card;
 }
 
-export function getDeckCardIds(deckMode: 'standard' | 'quick'): string[] {
-  if (deckMode === 'quick') {
-    // 2 cards per suit (6 total) for quick test/casual rounds
-    return ['tacta_01', 'tacta_04', 'tacta_08', 'tacta_11', 'tacta_14', 'tacta_17'];
-  }
-  return PLAYER_DECK_CARDS.map((c) => c.id);
+export function getSuitCardIds(suit: CardSuit): string[] {
+  return PLAYER_DECK_CARDS.filter((c) => c.suit === suit).map((c) => c.id);
 }

@@ -126,14 +126,20 @@ export interface BoardCard {
   flipped: boolean;
 }
 
+/** Official Tacta variants (rulebook names: Basic, Limited Space, Sabotage, Team Play). */
+export type GameMode = 'classic' | 'limited' | 'sabotage' | 'teams';
+
 export interface RoomSettings {
+  mode: GameMode;
   maxPlayers: number;
   tableMode: 'unlimited' | 'bounded';
-  deckMode: 'standard' | 'quick';
+  /** Quick Round: 'twoSuits' removes one suit, 'quick' plays a single suit. */
+  deckMode: 'standard' | 'twoSuits' | 'quick';
   showHintsByDefault: boolean;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
+  mode: 'classic',
   maxPlayers: 4,
   tableMode: 'unlimited',
   deckMode: 'standard',

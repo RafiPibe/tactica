@@ -11,7 +11,9 @@ import {
   determineFirstPlayerIndex,
   getCardDef,
   getCardWorldRect,
-  getDeckCardIds,
+  lobbyStartError,
+  planRound,
+  turnOrderFor,
   getLegalPlacementsForCard,
   getShapeWorldDots,
   getShapeWorldPoly,
@@ -309,7 +311,7 @@ describe('Full 4-player Tacta AI game simulation', () => {
     const players = [0, 1, 2, 3].map((i) => ({
       id: `bot_${i}`,
       color: ALL_COLORS[i] as PlayerColor,
-      deck: shuffleDeck(getDeckCardIds('standard'), rng),
+      deck: shuffleDeck(PLAYER_DECK_CARDS.map((c) => c.id), rng),
     }));
 
     const board: BoardCard[] = [
@@ -399,5 +401,51 @@ describe('Full 4-player Tacta AI game simulation', () => {
 
     // Check shape poly transforms work for all cards
     expect(getShapeWorldPoly(STARTER_CARD.shapes[0], board[0]).length).toBe(4);
+  });
+});
+
+describe('Official game modes', () => {
+  const four = (colors: PlayerColor[]) => colors.map((color, i) => ({ id: `p${i}`, color }));
+  const suitOf = (id: string) => getCardDef(id).suit;
+
+  it('Quick Round deals the same reduced suits to everyone', () => {
+    const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, deckMode: 'twoSuits' };
+    const plan = planRound(settings, four(['blue', 'green', 'orange', 'pink']), 1);
+    const suits = (deck: string[]) => [...new Set(deck.map(suitOf))].sort().join();
+    expect(plan.decks.p0).toHaveLength(12);
+    for (const deck of Object.values(plan.decks)) expect(suits(deck)).toBe(suits(plan.decks.p0));
+  });
+
+  it('Limited Space plays one suit per round', () => {
+    const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, mode: 'limited' };
+    const players = four(['blue', 'green', 'orange', 'pink']);
+    const roundSuits = [1, 2, 3].map((r) => {
+      const deck = planRound(settings, players, r).decks.p0;
+      expect(deck).toHaveLength(6);
+      expect(new Set(deck.map(suitOf)).size).toBe(1);
+      return suitOf(deck[0]);
+    });
+    expect(new Set(roundSuits).size).toBe(3);
+  });
+
+  it('Sabotage passes one suit, tagged with its colour, to the next player', () => {
+    const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, mode: 'sabotage' };
+    const plan = planRound(settings, four(['blue', 'green', 'orange', 'pink']), 1);
+    // p1 receives 6 cards from p0 (blue), p0 receives from the last player (pink)
+    expect(plan.decks.p1.filter((id) => id.endsWith('@blue'))).toHaveLength(6);
+    expect(plan.decks.p0.filter((id) => id.endsWith('@pink'))).toHaveLength(6);
+    for (const deck of Object.values(plan.decks)) expect(deck).toHaveLength(18);
+  });
+
+  it('Team Play splits one colour deck between teammates and alternates teams', () => {
+    const settings: RoomSettings = { ...DEFAULT_ROOM_SETTINGS, mode: 'teams' };
+    const players = four(['blue', 'blue', 'red', 'red']);
+    expect(turnOrderFor(settings, players)).toEqual(['p0', 'p2', 'p1', 'p3']);
+    const plan = planRound(settings, players, 1);
+    expect(plan.decks.p0).toHaveLength(9);
+    expect([...plan.decks.p0, ...plan.decks.p1].sort()).toEqual(PLAYER_DECK_CARDS.map((c) => c.id).sort());
+    expect(lobbyStartError(settings, players)).toBeNull();
+    expect(lobbyStartError(settings, four(['blue', 'blue', 'red', 'green']))).not.toBeNull();
+    expect(lobbyStartError(settings, four(['blue', 'blue', 'red']))).not.toBeNull();
   });
 });

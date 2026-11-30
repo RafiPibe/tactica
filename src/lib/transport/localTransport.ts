@@ -2,12 +2,17 @@ import {
   ALL_COLORS,
   DEFAULT_ROOM_SETTINGS,
   STARTER_CARD,
+  cardColorOf,
+  cardDefIdOf,
   chooseBotMove,
+  colorLimit,
   computeScores,
-  determineFirstPlayerIndex,
-  getDeckCardIds,
-  pickUnusedColor,
-  shuffleDeck,
+  hasNextRound,
+  lobbyStartError,
+  pickColorFor,
+  planRound,
+  recolorForMode,
+  scoreForColor,
   validateMove,
   type BoardCard,
   type MoveIntent,
@@ -62,7 +67,14 @@ function loadAllRooms(): Record<string, StoredLocalRoom> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Record<string, StoredLocalRoom>;
+    const rooms = JSON.parse(raw) as Record<string, StoredLocalRoom>;
+    // Rooms saved before game modes existed lack these fields
+    for (const r of Object.values(rooms)) {
+      r.room.settings = { ...DEFAULT_ROOM_SETTINGS, ...r.room.settings };
+      r.room.round ??= 1;
+      for (const p of r.players) p.bankedScore ??= 0;
+    }
+    return rooms;
   } catch {
     return {};
   }
@@ -147,6 +159,7 @@ export class LocalGameTransport implements GameTransport {
       isReady: true,
       cardsRemaining: 0,
       visibleScore: 0,
+      bankedScore: 0,
     };
 
     const stored: StoredLocalRoom = {
@@ -160,6 +173,7 @@ export class LocalGameTransport implements GameTransport {
         currentTurnIndex: 0,
         turnNumber: 0,
         winnerIds: [],
+        round: 1,
         createdAt: new Date().toISOString(),
       },
       players: [hostPlayer],
@@ -205,7 +219,7 @@ export class LocalGameTransport implements GameTransport {
     let nextSeat = 0;
     while (usedSeats.has(nextSeat) && nextSeat < stored.room.settings.maxPlayers) nextSeat++;
 
-    const nextColor = pickUnusedColor(stored.players.map((p) => p.color));
+    const nextColor = pickColorFor(stored.room.settings, stored.players.map((p) => p.color));
     stored.players.push({
       id: crypto.randomUUID(),
       roomId: stored.room.id,
@@ -217,6 +231,7 @@ export class LocalGameTransport implements GameTransport {
       isReady: false,
       cardsRemaining: 0,
       visibleScore: 0,
+      bankedScore: 0,
     });
 
     saveAllRooms(all);
@@ -251,6 +266,11 @@ export class LocalGameTransport implements GameTransport {
           `Remove ${stored.players.length - next.maxPlayers} player(s) before shrinking seats.`,
         );
       }
+      if (next.mode !== stored.room.settings.mode) {
+        const bySeat = [...stored.players].sort((a, b) => a.seatIndex - b.seatIndex);
+        const recolored = recolorForMode(next, bySeat);
+        for (const p of stored.players) p.color = recolored[p.id];
+      }
       stored.room.settings = next;
     }
 
@@ -268,11 +288,12 @@ export class LocalGameTransport implements GameTransport {
         userId: null,
         seatIndex: nextSeat,
         displayName: `Bot ${botNumber}`,
-        color: pickUnusedColor(stored.players.map((p) => p.color)),
+        color: pickColorFor(stored.room.settings, stored.players.map((p) => p.color)),
         isBot: true,
         isReady: true,
         cardsRemaining: 0,
         visibleScore: 0,
+        bankedScore: 0,
       });
     }
 
@@ -295,10 +316,10 @@ export class LocalGameTransport implements GameTransport {
       const targetId = isHost && patch.targetPlayerId ? patch.targetPlayerId : callerSeat?.id;
       const target = stored.players.find((p) => p.id === targetId);
       if (target) {
-        const taken = stored.players.some(
+        const others = stored.players.filter(
           (p) => p.color === patch.color && p.id !== target.id,
-        );
-        if (taken) throw new Error('That neon color is already taken.');
+        ).length;
+        if (others >= colorLimit(stored.room.settings)) throw new Error('That colour is already taken.');
         target.color = patch.color;
       }
     }
@@ -314,9 +335,8 @@ export class LocalGameTransport implements GameTransport {
     if (stored.room.hostId !== userId) {
       throw new Error('Only the host can start the match.');
     }
-    if (stored.players.length < 2) {
-      throw new Error('Need at least 2 players (human or bot) to start.');
-    }
+    const startError = lobbyStartError(stored.room.settings, stored.players);
+    if (startError) throw new Error(startError);
     const unreadyHuman = stored.players.find(
       (p) => !p.isBot && p.userId !== stored.room.hostId && !p.isReady,
     );
@@ -324,25 +344,28 @@ export class LocalGameTransport implements GameTransport {
       throw new Error(`Waiting for ${unreadyHuman.displayName} to mark Ready.`);
     }
 
-    const sortedPlayers = [...stored.players].sort((a, b) => a.seatIndex - b.seatIndex);
-    const baseDeck = getDeckCardIds(stored.room.settings.deckMode);
-    stored.decks = {};
-
-    const dealtForFirstCheck: Array<{ id: string; topCardId: string; bottomCardId: string }> = [];
-    for (const p of sortedPlayers) {
-      const shuffled = shuffleDeck(baseDeck);
-      stored.decks[p.id] = shuffled;
-      p.cardsRemaining = shuffled.length;
+    for (const p of stored.players) {
       p.visibleScore = 0;
+      p.bankedScore = 0;
       p.isReady = true;
-      dealtForFirstCheck.push({
-        id: p.id,
-        topCardId: shuffled[0],
-        bottomCardId: shuffled[shuffled.length - 1],
-      });
     }
+    stored.recentMoves = [];
+    stored.room.status = 'playing';
+    stored.room.turnNumber = 0;
+    stored.room.winnerIds = [];
+    this.dealRound(stored, 1);
 
-    const firstIndex = determineFirstPlayerIndex(dealtForFirstCheck);
+    saveAllRooms(all);
+    this.notifyRoomChanged(roomId);
+    return toSnapshot(stored, userId);
+  }
+
+  /** Clears the table and deals a round's decks (shared by start and Limited Space rounds). */
+  private dealRound(stored: StoredLocalRoom, round: number): void {
+    const bySeat = [...stored.players].sort((a, b) => a.seatIndex - b.seatIndex);
+    const plan = planRound(stored.room.settings, bySeat, round);
+    stored.decks = plan.decks;
+    for (const p of stored.players) p.cardsRemaining = plan.decks[p.id].length;
     stored.boardCards = [
       {
         id: crypto.randomUUID(),
@@ -356,16 +379,9 @@ export class LocalGameTransport implements GameTransport {
         flipped: false,
       },
     ];
-    stored.recentMoves = [];
-    stored.room.status = 'playing';
-    stored.room.turnOrder = sortedPlayers.map((p) => p.id);
-    stored.room.currentTurnIndex = firstIndex;
-    stored.room.turnNumber = 0;
-    stored.room.winnerIds = [];
-
-    saveAllRooms(all);
-    this.notifyRoomChanged(roomId);
-    return toSnapshot(stored, userId);
+    stored.room.round = round;
+    stored.room.turnOrder = plan.turnOrder;
+    stored.room.currentTurnIndex = plan.firstIndex;
   }
 
   private commitMoveInternal(
@@ -395,25 +411,25 @@ export class LocalGameTransport implements GameTransport {
     }
     activePlayer.cardsRemaining = deck.length;
 
-    const beforeScores = computeScores(stored.boardCards).byPlayer;
+    const beforeScores = computeScores(stored.boardCards).byColor;
     const nextZ = stored.boardCards.reduce((m, c) => Math.max(m, c.zIndex), 0) + 1;
     stored.boardCards.push({
       id: crypto.randomUUID(),
       zIndex: nextZ,
       ownerId: activePlayer.id,
-      color: activePlayer.color,
-      cardDefId: validation.placement.cardDefId,
+      color: cardColorOf(validation.placement.cardDefId, activePlayer.color),
+      cardDefId: cardDefIdOf(validation.placement.cardDefId),
       x: validation.placement.x,
       y: validation.placement.y,
       rotationDeg: validation.placement.rotationDeg,
       flipped: validation.placement.flipped,
     });
 
-    const afterScores = computeScores(stored.boardCards).byPlayer;
+    const afterScores = computeScores(stored.boardCards).byColor;
     const scoreDeltas: Record<string, number> = {};
     for (const p of stored.players) {
-      const nextScore = afterScores[p.id] ?? 0;
-      const delta = nextScore - (beforeScores[p.id] ?? 0);
+      const nextScore = scoreForColor(afterScores, p.color);
+      const delta = nextScore - scoreForColor(beforeScores, p.color);
       if (delta !== 0) scoreDeltas[p.id] = delta;
       p.visibleScore = nextScore;
     }
@@ -424,7 +440,7 @@ export class LocalGameTransport implements GameTransport {
       turnNumber: nextTurnNumber,
       playerId: activePlayer.id,
       cardChoice: intent.cardChoice,
-      cardDefId: validation.placement.cardDefId,
+      cardDefId: cardDefIdOf(validation.placement.cardDefId),
       flipped: validation.placement.flipped,
       placement: validation.placement,
       scoreDeltas,
@@ -448,12 +464,18 @@ export class LocalGameTransport implements GameTransport {
     }
 
     stored.room.turnNumber = nextTurnNumber;
-    if (!hasNext) {
+    if (!hasNext && hasNextRound(stored.room.settings, stored.room.round)) {
+      // Limited Space: bank this round's dots and deal the next suit
+      for (const p of stored.players) {
+        p.bankedScore += p.visibleScore;
+        p.visibleScore = 0;
+      }
+      this.dealRound(stored, stored.room.round + 1);
+    } else if (!hasNext) {
       stored.room.status = 'finished';
-      const maxScore = Math.max(...stored.players.map((p) => p.visibleScore));
-      stored.room.winnerIds = stored.players
-        .filter((p) => p.visibleScore === maxScore)
-        .map((p) => p.id);
+      const total = (p: LobbyPlayer) => p.bankedScore + p.visibleScore;
+      const maxScore = Math.max(...stored.players.map(total));
+      stored.room.winnerIds = stored.players.filter((p) => total(p) === maxScore).map((p) => p.id);
     } else {
       stored.room.currentTurnIndex = nextIdx;
     }
@@ -531,6 +553,7 @@ export class LocalGameTransport implements GameTransport {
     for (const p of stored.players) {
       p.cardsRemaining = 0;
       p.visibleScore = 0;
+      p.bankedScore = 0;
       p.isReady = p.isBot || p.userId === stored.room.hostId;
     }
     stored.room.status = 'lobby';
@@ -538,6 +561,7 @@ export class LocalGameTransport implements GameTransport {
     stored.room.currentTurnIndex = 0;
     stored.room.turnNumber = 0;
     stored.room.winnerIds = [];
+    stored.room.round = 1;
 
     saveAllRooms(all);
     this.notifyRoomChanged(roomId);

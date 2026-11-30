@@ -14,7 +14,28 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { ALL_COLORS, COLOR_PALETTE, type PlayerColor } from '@engine/types.ts';
+import { ALL_COLORS, COLOR_PALETTE, type GameMode, type PlayerColor } from '@engine/types.ts';
+import { colorLimit, lobbyStartError } from '@engine/modes.ts';
+
+// The official Tacta variants, in the host's words
+const MODES: Array<{ id: GameMode; label: string; blurb: string }> = [
+  { id: 'classic', label: 'Basic', blurb: 'Everyone plays their own deck. Most dots showing wins.' },
+  {
+    id: 'limited',
+    label: 'Limited Space',
+    blurb: '3 short rounds, one suit each. Scores add up across rounds.',
+  },
+  {
+    id: 'sabotage',
+    label: 'Sabotage',
+    blurb: 'Each player passes one suit to the player on their left. Play their cards to bury them, but only your colour scores.',
+  },
+  {
+    id: 'teams',
+    label: 'Team Play',
+    blurb: 'Teams of two share a colour and split its deck. Teams take turns and win together. 4 or 6 players.',
+  },
+];
 import type { LobbyPatch, LobbyPlayer, RoomInfo } from '@/lib/transport';
 
 interface LobbyScreenProps {
@@ -49,12 +70,14 @@ export function LobbyScreen({
 
   const isHost = room.hostId === myUserId;
   const myPlayer = players.find((p) => p.userId === myUserId && !p.isBot) ?? null;
-  const takenColors = new Set(players.map((p) => p.color));
+  const limit = colorLimit(room.settings);
+  const isTeams = room.settings.mode === 'teams';
   const openSeats = Math.max(0, room.settings.maxPlayers - players.length);
   const unreadyHumans = players.filter(
     (p) => !p.isBot && p.userId !== room.hostId && !p.isReady,
   );
-  const canStart = isHost && players.length >= 2 && unreadyHumans.length === 0;
+  const startError = lobbyStartError(room.settings, players);
+  const canStart = isHost && !startError && unreadyHumans.length === 0;
 
   const copyCode = async () => {
     try {
@@ -182,7 +205,8 @@ export function LobbyScreen({
                               {isMe && <span className="bg-black px-1.5 py-0.5 text-[11px] font-bold text-white">you</span>}
                             </div>
                             <p className="mt-0.5 text-xs font-medium text-neutral-600">
-                              {p.isBot ? 'Computer player' : isOnline ? 'Connected' : 'Connecting…'}
+                              {isTeams ? `Team ${palette.label}, ` : ''}
+                              {p.isBot ? 'computer player' : isOnline ? 'connected' : 'connecting…'}
                             </p>
                           </div>
                         </div>
@@ -217,7 +241,9 @@ export function LobbyScreen({
                           {ALL_COLORS.map((col: PlayerColor) => {
                             const entry = COLOR_PALETTE[col];
                             const selected = p.color === col;
-                            const takenByOther = takenColors.has(col) && !selected;
+                            const takenByOther =
+                              !selected &&
+                              players.filter((o) => o.color === col && o.id !== p.id).length >= limit;
                             return (
                               <button
                                 key={col}
@@ -275,6 +301,26 @@ export function LobbyScreen({
 
             <div className="space-y-5">
               <div>
+                <span className="mb-2 block text-sm font-bold">Game mode</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={!isHost || busy}
+                      onClick={() => onUpdateLobby({ settings: { mode: m.id } })}
+                      className={optionClass(room.settings.mode === m.id)}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-sm font-medium leading-snug text-neutral-700">
+                  {MODES.find((m) => m.id === room.settings.mode)?.blurb}
+                </p>
+              </div>
+
+              <div>
                 <span className="mb-2 block text-sm font-bold">Seats</span>
                 <div className="grid grid-cols-5 gap-1.5">
                   {[2, 3, 4, 5, 6].map((n) => (
@@ -291,13 +337,16 @@ export function LobbyScreen({
                 </div>
               </div>
 
+              {/* Quick Round: Limited Space and Sabotage fix their own decks */}
+              {(room.settings.mode === 'classic' || isTeams) && (
               <div>
                 <span className="mb-2 block text-sm font-bold">Deck</span>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      { id: 'standard', label: '18 cards' },
-                      { id: 'quick', label: 'Quick, 6 cards' },
+                      { id: 'standard', label: '3 suits' },
+                      { id: 'twoSuits', label: '2 suits' },
+                      { id: 'quick', label: '1 suit' },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -312,6 +361,7 @@ export function LobbyScreen({
                   ))}
                 </div>
               </div>
+              )}
 
               <div>
                 <span className="mb-2 block text-sm font-bold">Table</span>
@@ -348,9 +398,9 @@ export function LobbyScreen({
                     <Play className="h-4 w-4 fill-current" />
                     {busy ? 'Starting…' : 'Start Match'}
                   </button>
-                  {players.length < 2 && (
+                  {startError && (
                     <p className="mt-2 text-center text-sm font-medium text-neutral-600">
-                      Add a bot or wait for a friend to join.
+                      {players.length < 2 ? 'Add a bot or wait for a friend to join.' : startError}
                     </p>
                   )}
                   {unreadyHumans.length > 0 && (
