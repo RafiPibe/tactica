@@ -414,8 +414,8 @@ export function App() {
               className="turn-badge intro pointer-events-none fixed z-40 grid h-28 w-28 place-items-center rounded-full p-3 text-center text-black compact:h-20 compact:w-20 compact:p-2"
               style={{ backgroundColor: COLOR_PALETTE[activeTurnPlayer.color].hex }}
             >
-              <div className="text-sm font-extrabold leading-tight compact:text-[11px]">
-                <span className="line-clamp-2 break-words">{activeTurnPlayer.displayName}</span>
+              <div className="w-full text-sm font-extrabold leading-tight [overflow-wrap:anywhere] compact:text-[11px]">
+                <span className="block">{activeTurnPlayer.displayName}</span>
                 is playing
               </div>
             </div>

@@ -13,6 +13,14 @@ interface GameOverModalProps {
   onLeave: () => void;
 }
 
+// Syne is wide (especially in capitals), so step the size down as names get longer
+function nameSize(name: string): string {
+  if (name.length <= 4) return 'text-2xl';
+  if (name.length <= 7) return 'text-xl';
+  if (name.length <= 12) return 'text-lg';
+  return 'text-base';
+}
+
 export function GameOverModal({
   room,
   players,
@@ -55,7 +63,12 @@ export function GameOverModal({
           className="absolute left-1/2 top-0 z-10 grid h-40 w-40 -translate-x-1/2 place-items-center rounded-full p-4 text-center text-black"
           style={{ backgroundColor: winnerColor }}
         >
-          <div className="text-2xl font-extrabold leading-tight">
+          {/* w-full + anywhere-wrap keep long names inside the circle; longer names get smaller type */}
+          <div
+            className={`w-full font-extrabold leading-tight [overflow-wrap:anywhere] ${
+              nameSize(winners[0]?.displayName ?? '')
+            }`}
+          >
             {teamWin ? (
               <>
                 Team {COLOR_PALETTE[winners[0].color].label}
@@ -66,7 +79,7 @@ export function GameOverModal({
               'Tie game'
             ) : (
               <>
-                <span className="line-clamp-2 break-words">{winners[0]?.displayName ?? 'Match'}</span>
+                <span className="block">{winners[0]?.displayName ?? 'Match'}</span>
                 wins
               </>
             )}

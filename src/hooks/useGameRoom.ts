@@ -28,6 +28,11 @@ export function useGameRoom() {
   // Room code from an invite link; the home screen fills it in so the player can name themselves first
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const botSteppingTurnRef = useRef<number | null>(null);
+  // Rooms the player left: late replies (an in-flight bot move, a realtime refresh) must not pull them back in
+  const leftRoomIds = useRef(new Set<string>());
+  const applyRoomUpdate = useCallback((next: RoomSnapshot) => {
+    if (!leftRoomIds.current.has(next.room.id)) setSnapshot(next);
+  }, []);
 
   const setDisplayName = useCallback((name: string) => {
     const cleaned = name.slice(0, 24);
@@ -82,15 +87,13 @@ export function useGameRoom() {
     if (!roomId) return;
     const unsub = transport.subscribeRoom(
       roomId,
-      (nextSnap) => {
-        setSnapshot(nextSnap);
-      },
+      applyRoomUpdate,
       (onlineSet) => {
         setOnlineUserIds(onlineSet);
       },
     );
     return unsub;
-  }, [roomId, transport]);
+  }, [roomId, transport, applyRoomUpdate]);
 
   // Automatic paced execution of bot turns
   useEffect(() => {
@@ -137,7 +140,7 @@ export function useGameRoom() {
       botSteppingTurnRef.current = currentTurn;
       try {
         const nextSnap = await transport.stepBot(snapshot.room.id, currentTurn);
-        setSnapshot(nextSnap);
+        applyRoomUpdate(nextSnap);
       } catch (err) {
         botSteppingTurnRef.current = null;
         setError(err instanceof Error ? err.message : 'Bot turn failed');
@@ -145,7 +148,7 @@ export function useGameRoom() {
     }, 1600); // long enough for the turn popup to play before the bot moves
 
     return () => window.clearTimeout(timer);
-  }, [snapshot, userId, onlineUserIds, transport]);
+  }, [snapshot, userId, onlineUserIds, transport, applyRoomUpdate]);
 
   const withBusy = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setBusy(true);
@@ -164,6 +167,7 @@ export function useGameRoom() {
     async (settings?: Partial<RoomSettings>) => {
       const res = await withBusy(() => transport.createRoom(displayName, settings));
       if (res) {
+        leftRoomIds.current.delete(res.room.id);
         setSnapshot(res);
         sessionStorage.setItem(ACTIVE_ROOM_KEY, res.room.id);
       }
@@ -191,6 +195,7 @@ export function useGameRoom() {
       const res = await withBusy(() => transport.joinRoom(code, displayName));
       if (res) {
         setInviteCode(null);
+        leftRoomIds.current.delete(res.room.id);
         setSnapshot(res);
         sessionStorage.setItem(ACTIVE_ROOM_KEY, res.room.id);
       }
@@ -203,7 +208,7 @@ export function useGameRoom() {
     async (patch: LobbyPatch) => {
       if (!snapshot) return null;
       const res = await withBusy(() => transport.updateLobby(snapshot.room.id, patch));
-      if (res) setSnapshot(res);
+      if (res) applyRoomUpdate(res);
       return res;
     },
     [snapshot, transport, withBusy],
@@ -212,7 +217,7 @@ export function useGameRoom() {
   const startGame = useCallback(async () => {
     if (!snapshot) return null;
     const res = await withBusy(() => transport.startGame(snapshot.room.id));
-    if (res) setSnapshot(res);
+    if (res) applyRoomUpdate(res);
     return res;
   }, [snapshot, transport, withBusy]);
 
@@ -222,7 +227,7 @@ export function useGameRoom() {
       const res = await withBusy(() =>
         transport.submitMove(snapshot.room.id, snapshot.room.turnNumber, intent),
       );
-      if (res) setSnapshot(res);
+      if (res) applyRoomUpdate(res);
       return res;
     },
     [snapshot, transport, withBusy],
@@ -231,13 +236,14 @@ export function useGameRoom() {
   const rematch = useCallback(async () => {
     if (!snapshot) return null;
     const res = await withBusy(() => transport.rematch(snapshot.room.id));
-    if (res) setSnapshot(res);
+    if (res) applyRoomUpdate(res);
     return res;
   }, [snapshot, transport, withBusy]);
 
   const leaveRoom = useCallback(async () => {
     if (!snapshot) return;
     const id = snapshot.room.id;
+    leftRoomIds.current.add(id);
     sessionStorage.removeItem(ACTIVE_ROOM_KEY);
     setSnapshot(null);
     setOnlineUserIds(new Set());

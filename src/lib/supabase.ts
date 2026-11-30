@@ -15,7 +15,18 @@ export const supabase: SupabaseClient<any, any, "tactica"> | null = isSupabaseCo
     })
   : null;
 
-export async function ensureAnonSession(): Promise<string> {
+// One sign-in at a time: a click during the first page load used to start a second anonymous
+// sign-in, splitting the player into two users (the room's host wasn't "you").
+let pendingSession: Promise<string> | null = null;
+
+export function ensureAnonSession(): Promise<string> {
+  pendingSession ??= signInOnce().finally(() => {
+    pendingSession = null;
+  });
+  return pendingSession;
+}
+
+async function signInOnce(): Promise<string> {
   if (!supabase) {
     throw new Error('Supabase is not configured.');
   }
