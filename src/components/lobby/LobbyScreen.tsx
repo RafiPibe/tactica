@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Crown,
+  HelpCircle,
   Link2,
   LogOut,
   Play,
@@ -27,6 +28,7 @@ interface LobbyScreenProps {
   onStartGame: () => void;
   onLeave: () => void;
   onClearError: () => void;
+  onOpenHelp: () => void;
 }
 
 export function LobbyScreen({
@@ -40,6 +42,7 @@ export function LobbyScreen({
   onStartGame,
   onLeave,
   onClearError,
+  onOpenHelp,
 }: LobbyScreenProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -104,6 +107,14 @@ export function LobbyScreen({
           >
             {copiedLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
             {copiedLink ? 'Link copied' : 'Copy invite link'}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            className="flex items-center gap-1.5 border-2 border-white px-3.5 py-1.5 text-sm font-bold"
+          >
+            <HelpCircle className="h-4 w-4" />
+            How to play
           </button>
           <button
             type="button"

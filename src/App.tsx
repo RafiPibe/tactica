@@ -304,6 +304,7 @@ export function App() {
           onStartGame={startGame}
           onLeave={leaveRoom}
           onClearError={clearError}
+          onOpenHelp={() => setHelpOpen(true)}
         />
         <HowToPlayModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       </>
