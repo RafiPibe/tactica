@@ -61,10 +61,10 @@ export function HomeScreen({
         How to play
       </button>
 
-      <div className="relative z-10 grid w-full max-w-4xl items-center gap-10 md:grid-cols-[1fr_400px]">
+      <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 md:grid-cols-[1fr_440px]">
         <div className="text-white">
           <div className="mb-6 h-20 w-20 rounded-full bg-sun" aria-hidden />
-          <h1 className="text-7xl font-extrabold leading-[0.9] tracking-tight sm:text-8xl">tactica</h1>
+          <h1 className="text-6xl font-extrabold leading-[0.9] tracking-tight sm:text-7xl lg:text-8xl">tactica</h1>
           <p className="mt-5 max-w-sm text-lg font-medium leading-relaxed">
             Overlap cards, cover your rivals' dots and keep the most of yours showing.
           </p>
@@ -97,7 +97,7 @@ export function HomeScreen({
               type="button"
               onClick={onCreateRoom}
               disabled={busy}
-              className="flex items-center justify-center gap-2 bg-sun px-4 py-3 text-sm font-extrabold disabled:opacity-50"
+              className="flex items-center justify-center gap-2 whitespace-nowrap bg-sun px-3 py-3 text-sm font-extrabold disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               Create lobby
@@ -106,7 +106,7 @@ export function HomeScreen({
               type="button"
               onClick={onQuickSolo}
               disabled={busy}
-              className="flex items-center justify-center gap-2 bg-black px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50"
+              className="flex items-center justify-center gap-2 whitespace-nowrap bg-black px-3 py-3 text-sm font-extrabold text-white disabled:opacity-50"
             >
               <Bot className="h-4 w-4" />
               Solo vs bot
