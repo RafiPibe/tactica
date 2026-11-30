@@ -1,5 +1,7 @@
 # Supabase Online Multiplayer Setup Guide
 
+> **Live setup:** tables live in the `tactica` schema of the shared `floww` project (ref `qwkosdxnppljktjxxpfl`); `tactica` is added to Data API exposed schemas. Deploy the function with `npx supabase functions deploy room-action --remote=qwkosdxnppljktjxxpfl --no-verify-jwt --use-api`.
+
 TACTA already runs immediately out-of-the-box in **Local / Multi-Tab Mode** (via `localStorage` + `BroadcastChannel` + AI bots).
 Follow these steps whenever you want to take your rooms live online with friends across the internet via Supabase.
 

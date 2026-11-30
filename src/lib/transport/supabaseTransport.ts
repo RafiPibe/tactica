@@ -146,17 +146,17 @@ export class SupabaseGameTransport implements GameTransport {
     channel
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
+        { event: '*', schema: 'tactica', table: 'rooms', filter: `id=eq.${roomId}` },
         scheduleRefresh,
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'room_players', filter: `room_id=eq.${roomId}` },
+        { event: '*', schema: 'tactica', table: 'room_players', filter: `room_id=eq.${roomId}` },
         scheduleRefresh,
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'board_cards', filter: `room_id=eq.${roomId}` },
+        { event: '*', schema: 'tactica', table: 'board_cards', filter: `room_id=eq.${roomId}` },
         scheduleRefresh,
       )
       .on('presence', { event: 'sync' }, () => {

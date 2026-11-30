@@ -379,7 +379,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Unauthorized: valid Supabase session required.' }, 401);
     }
 
-    const admin = createClient(supabaseUrl, serviceKey);
+    const admin = createClient(supabaseUrl, serviceKey, { db: { schema: 'tactica' } });
     const payload = await req.json();
     const action = payload?.action as string;
 

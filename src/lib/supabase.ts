@@ -5,8 +5,9 @@ const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | unde
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
+export const supabase: SupabaseClient<any, any, "tactica"> | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
+      db: { schema: 'tactica' },
       auth: {
         persistSession: true,
         autoRefreshToken: true,
