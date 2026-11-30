@@ -75,90 +75,76 @@ export function LobbyScreen({
     }
   };
 
+  const optionClass = (active: boolean) =>
+    `py-2 text-sm font-bold transition disabled:cursor-not-allowed ${
+      active ? 'bg-black text-white' : 'border-2 border-black bg-white hover:bg-[#edeff5] disabled:opacity-40'
+    }`;
+
   return (
-    <div className="tacta-grid-bg flex min-h-screen flex-col items-center justify-center p-4">
-      <div className="w-full max-w-3xl rounded-3xl border border-slate-800/90 bg-[#0d1018]/94 p-6 shadow-2xl backdrop-blur-xl">
-        {/* Header */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
-              Match Lobby
-            </span>
-            <div className="mt-1 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={copyCode}
-                className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-1.5 font-mono text-2xl font-black tracking-[0.2em] text-white transition hover:border-cyan-400"
-                title="Copy Room Code"
-              >
-                {room.code}
-                {copiedCode ? (
-                  <Check className="h-4 w-4 text-emerald-400" />
-                ) : (
-                  <Copy className="h-4 w-4 text-slate-400" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={copyInviteLink}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-white"
-              >
-                {copiedLink ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Invite Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="h-3.5 w-3.5 text-cyan-400" />
-                    <span>Copy Invite Link</span>
-                  </>
-                )}
-              </button>
-            </div>
+    <div className="tacta-grid-bg flex min-h-screen flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-4xl bg-white text-black shadow-[10px_10px_0_#162c9a]">
+        {/* Header: black band with the room code */}
+        <div className="flex flex-wrap items-center gap-3 bg-black px-6 py-5 text-white">
+          <div className="mr-auto">
+            <p className="text-sm font-semibold text-neutral-300">Room code</p>
+            <button
+              type="button"
+              onClick={copyCode}
+              className="flex items-center gap-2 text-4xl font-extrabold tracking-[0.15em]"
+              title="Copy room code"
+            >
+              {room.code}
+              {copiedCode ? <Check className="h-5 w-5 text-sun" /> : <Copy className="h-5 w-5 text-neutral-400" />}
+            </button>
           </div>
-
+          <button
+            type="button"
+            onClick={copyInviteLink}
+            className="flex items-center gap-1.5 bg-sun px-3.5 py-2 text-sm font-extrabold text-black"
+          >
+            {copiedLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+            {copiedLink ? 'Link copied' : 'Copy invite link'}
+          </button>
           <button
             type="button"
             onClick={onLeave}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-rose-500/40 hover:text-rose-300"
+            className="flex items-center gap-1.5 border-2 border-white px-3.5 py-1.5 text-sm font-bold"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Leave Lobby
+            <LogOut className="h-4 w-4" />
+            Leave
           </button>
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-200">
+          <div className="flex items-center justify-between gap-2 bg-[#f0452f] px-6 py-2.5 text-sm font-semibold text-white">
             <span>{error}</span>
-            <button type="button" onClick={onClearError} className="text-rose-300 hover:text-white">
+            <button type="button" onClick={onClearError} aria-label="Dismiss">
               <X className="h-4 w-4" />
             </button>
           </div>
         )}
 
-        <div className="grid gap-6 md:grid-cols-[1.4fr_1fr]">
-          {/* Seats Grid */}
-          <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Players &amp; Bots ({players.length}/{room.settings.maxPlayers})
+        <div className="grid md:grid-cols-[1.5fr_1fr]">
+          {/* Seats */}
+          <div className="p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-extrabold">
+                Players {players.length}/{room.settings.maxPlayers}
               </h2>
               {isHost && openSeats > 0 && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => onUpdateLobby({ addBot: true })}
-                  className="flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-500/15 px-2.5 py-1 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25 disabled:opacity-40"
+                  className="flex items-center gap-1 border-2 border-black px-2.5 py-1 text-sm font-bold disabled:opacity-40"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add AI Bot
+                  <Plus className="h-4 w-4" />
+                  Add bot
                 </button>
               )}
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {players.map((p) => {
                 const palette = COLOR_PALETTE[p.color];
                 const isPlayerHost = p.userId === room.hostId;
@@ -167,89 +153,56 @@ export function LobbyScreen({
                 const isOnline = p.isBot || (p.userId ? onlineUserIds.has(p.userId) : false);
 
                 return (
-                  <div
-                    key={p.id}
-                    className="rounded-2xl border bg-slate-900/70 p-3.5 transition"
-                    style={{
-                      borderColor: palette.border,
-                      boxShadow: isMe ? `0 0 18px ${palette.softBg}` : undefined,
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className="flex h-8 w-8 items-center justify-center rounded-xl"
-                          style={{ backgroundColor: palette.softBg, color: palette.hex }}
-                        >
-                          {p.isBot ? <Bot className="h-4 w-4" /> : <User className="h-4 w-4" />}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-bold text-white">{p.displayName}</span>
-                            {isPlayerHost && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                                <Crown className="h-2.5 w-2.5" />
-                                HOST
-                              </span>
-                            )}
-                            {p.isBot && (
-                              <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-bold text-purple-300">
-                                AI BOT
-                              </span>
-                            )}
-                            {isMe && (
-                              <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
-                                YOU
-                              </span>
-                            )}
+                  <div key={p.id} className="flex border-2 border-black">
+                    <div className="w-3 shrink-0" style={{ backgroundColor: palette.hex }} />
+                    <div className="min-w-0 flex-1 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {p.isBot ? <Bot className="h-5 w-5 shrink-0" /> : <User className="h-5 w-5 shrink-0" />}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-base font-extrabold">{p.displayName}</span>
+                              {isPlayerHost && (
+                                <span className="inline-flex items-center gap-0.5 bg-sun px-1.5 py-0.5 text-[11px] font-bold">
+                                  <Crown className="h-3 w-3" />
+                                  host
+                                </span>
+                              )}
+                              {isMe && <span className="bg-black px-1.5 py-0.5 text-[11px] font-bold text-white">you</span>}
+                            </div>
+                            <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                              {p.isBot ? 'Computer player' : isOnline ? 'Connected' : 'Connecting…'}
+                            </p>
                           </div>
-                          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400">
-                            <span className="flex items-center gap-1">
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  isOnline ? 'bg-emerald-400' : 'bg-amber-400'
-                                }`}
-                              />
-                              {isOnline ? 'Connected' : 'Connecting...'}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {!isPlayerHost && (
+                            <span
+                              className={`px-2 py-1 text-xs font-bold ${
+                                p.isReady ? 'bg-black text-white' : 'bg-[#edeff5] text-neutral-600'
+                              }`}
+                            >
+                              {p.isReady ? 'Ready' : 'Not ready'}
                             </span>
-                            <span>·</span>
-                            <span style={{ color: palette.text }}>{palette.label}</span>
-                          </div>
+                          )}
+                          {isHost && !isMe && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => onUpdateLobby({ removePlayerId: p.id })}
+                              title="Remove from lobby"
+                              className="p-1.5 hover:bg-[#edeff5]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {!isPlayerHost && (
-                          <span
-                            className={`rounded-lg px-2 py-1 text-[11px] font-bold ${
-                              p.isReady
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {p.isReady ? 'Ready' : 'Not Ready'}
-                          </span>
-                        )}
-
-                        {isHost && !isMe && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => onUpdateLobby({ removePlayerId: p.id })}
-                            title="Remove from lobby"
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/15 hover:text-rose-300"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Neon Color Picker */}
-                    {canEditColor && (
-                      <div className="mt-3 flex items-center gap-2 border-t border-slate-800/80 pt-2.5">
-                        <span className="text-[11px] text-slate-500">Deck Color:</span>
-                        <div className="flex items-center gap-1.5">
+                      {canEditColor && (
+                        <div className="mt-3 flex items-center gap-2">
+                          <span className="text-xs font-semibold text-neutral-600">Colour</span>
                           {ALL_COLORS.map((col: PlayerColor) => {
                             const entry = COLOR_PALETTE[col];
                             const selected = p.color === col;
@@ -259,46 +212,42 @@ export function LobbyScreen({
                                 key={col}
                                 type="button"
                                 disabled={busy || takenByOther}
-                                onClick={() =>
-                                  onUpdateLobby({
-                                    color: col,
-                                    targetPlayerId: p.id,
-                                  })
-                                }
+                                onClick={() => onUpdateLobby({ color: col, targetPlayerId: p.id })}
                                 title={takenByOther ? `${entry.label} (taken)` : entry.label}
-                                className={`h-5 w-5 rounded-full transition ${
+                                aria-label={entry.label}
+                                aria-pressed={selected}
+                                className={`h-6 w-6 transition ${
                                   selected
-                                    ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-slate-900'
+                                    ? 'outline-3 outline-offset-2 outline-black'
                                     : takenByOther
                                       ? 'cursor-not-allowed opacity-20'
-                                      : 'opacity-75 hover:scale-110 hover:opacity-100'
+                                      : 'hover:scale-110'
                                 }`}
                                 style={{ backgroundColor: entry.hex }}
                               />
                             );
                           })}
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })}
 
-              {/* Empty open seats */}
               {Array.from({ length: openSeats }).map((_, idx) => (
                 <div
                   key={`open_${idx}`}
-                  className="flex items-center justify-between rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 px-4 py-3 text-xs text-slate-500"
+                  className="flex items-center justify-between border-2 border-dashed border-neutral-400 px-4 py-3 text-sm font-medium text-neutral-600"
                 >
-                  <span>Open Seat — share code {room.code} for a friend to join</span>
+                  <span>Open seat. Share the code {room.code} with a friend.</span>
                   {isHost && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => onUpdateLobby({ addBot: true })}
-                      className="font-semibold text-purple-300 hover:text-purple-200"
+                      className="font-bold text-black"
                     >
-                      + Bot
+                      Add bot
                     </button>
                   )}
                 </div>
@@ -306,22 +255,16 @@ export function LobbyScreen({
             </div>
           </div>
 
-          {/* Right Panel: Match Settings & Start */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-                <Settings2 className="h-4 w-4 text-cyan-400" />
-                <span>Match Settings</span>
-              </div>
+          {/* Settings and start */}
+          <div className="flex flex-col border-t-2 border-black bg-[#f4f5f9] p-6 md:border-l-2 md:border-t-0">
+            <h2 className="mb-4 flex items-center gap-2 text-xl font-extrabold">
+              <Settings2 className="h-5 w-5" />
+              Match settings
+            </h2>
 
-              {/* Total Seats */}
+            <div className="space-y-5">
               <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-slate-300">Max Players / Bots</span>
-                  <span className="font-mono font-bold text-white">
-                    {room.settings.maxPlayers} seats
-                  </span>
-                </div>
+                <span className="mb-2 block text-sm font-bold">Seats</span>
                 <div className="grid grid-cols-5 gap-1.5">
                   {[2, 3, 4, 5, 6].map((n) => (
                     <button
@@ -329,11 +272,7 @@ export function LobbyScreen({
                       type="button"
                       disabled={!isHost || busy || n < players.length}
                       onClick={() => onUpdateLobby({ settings: { maxPlayers: n } })}
-                      className={`rounded-lg py-1.5 font-mono text-xs font-bold transition ${
-                        room.settings.maxPlayers === n
-                          ? 'bg-cyan-500 text-slate-950'
-                          : 'bg-slate-900 text-slate-400 hover:bg-slate-800 disabled:opacity-40'
-                      }`}
+                      className={optionClass(room.settings.maxPlayers === n)}
                     >
                       {n}
                     </button>
@@ -341,14 +280,13 @@ export function LobbyScreen({
                 </div>
               </div>
 
-              {/* Deck Length */}
               <div>
-                <span className="mb-1.5 block text-xs text-slate-300">Deck Mode</span>
+                <span className="mb-2 block text-sm font-bold">Deck</span>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      { id: 'standard', label: 'Standard (18)' },
-                      { id: 'quick', label: 'Quick (6)' },
+                      { id: 'standard', label: '18 cards' },
+                      { id: 'quick', label: 'Quick, 6 cards' },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -356,11 +294,7 @@ export function LobbyScreen({
                       type="button"
                       disabled={!isHost || busy}
                       onClick={() => onUpdateLobby({ settings: { deckMode: opt.id } })}
-                      className={`rounded-lg py-2 text-xs font-semibold transition ${
-                        room.settings.deckMode === opt.id
-                          ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/60'
-                          : 'bg-slate-900 text-slate-400 hover:bg-slate-800 disabled:opacity-50'
-                      }`}
+                      className={optionClass(room.settings.deckMode === opt.id)}
                     >
                       {opt.label}
                     </button>
@@ -368,14 +302,13 @@ export function LobbyScreen({
                 </div>
               </div>
 
-              {/* Table Boundaries */}
               <div>
-                <span className="mb-1.5 block text-xs text-slate-300">Table Surface</span>
+                <span className="mb-2 block text-sm font-bold">Table</span>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      { id: 'unlimited', label: 'Unlimited Canvas' },
-                      { id: 'bounded', label: 'Bounded Table' },
+                      { id: 'unlimited', label: 'No edges' },
+                      { id: 'bounded', label: 'Fixed table' },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -383,11 +316,7 @@ export function LobbyScreen({
                       type="button"
                       disabled={!isHost || busy}
                       onClick={() => onUpdateLobby({ settings: { tableMode: opt.id } })}
-                      className={`rounded-lg py-2 text-xs font-semibold transition ${
-                        room.settings.tableMode === opt.id
-                          ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/60'
-                          : 'bg-slate-900 text-slate-400 hover:bg-slate-800 disabled:opacity-50'
-                      }`}
+                      className={optionClass(room.settings.tableMode === opt.id)}
                     >
                       {opt.label}
                     </button>
@@ -396,26 +325,26 @@ export function LobbyScreen({
               </div>
             </div>
 
-            <div className="mt-6 border-t border-slate-800 pt-4">
+            <div className="mt-auto pt-6">
               {isHost ? (
                 <>
                   <button
                     type="button"
                     disabled={!canStart || busy}
                     onClick={onStartGame}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-4 py-3 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex w-full items-center justify-center gap-2 bg-sun px-4 py-3.5 text-base font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    {busy ? 'Starting...' : 'Start Match'}
+                    {busy ? 'Starting…' : 'Start Match'}
                   </button>
                   {players.length < 2 && (
-                    <p className="mt-2 text-center text-[11px] text-amber-300">
-                      Add a bot or wait for at least 1 friend to start.
+                    <p className="mt-2 text-center text-sm font-medium text-neutral-600">
+                      Add a bot or wait for a friend to join.
                     </p>
                   )}
                   {unreadyHumans.length > 0 && (
-                    <p className="mt-2 text-center text-[11px] text-amber-300">
-                      Waiting for {unreadyHumans.map((u) => u.displayName).join(', ')} to mark Ready.
+                    <p className="mt-2 text-center text-sm font-medium text-neutral-600">
+                      Waiting for {unreadyHumans.map((u) => u.displayName).join(', ')} to get ready.
                     </p>
                   )}
                 </>
@@ -425,14 +354,12 @@ export function LobbyScreen({
                     type="button"
                     disabled={busy}
                     onClick={() => onUpdateLobby({ isReady: !myPlayer.isReady })}
-                    className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
-                      myPlayer.isReady
-                        ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                        : 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                    className={`flex w-full items-center justify-center gap-2 px-4 py-3.5 text-base font-extrabold ${
+                      myPlayer.isReady ? 'bg-black text-white' : 'bg-sun text-black'
                     }`}
                   >
                     <Check className="h-4 w-4" />
-                    {myPlayer.isReady ? 'Ready (Click to Cancel)' : 'Mark Ready'}
+                    {myPlayer.isReady ? "Ready, tap to undo" : 'Mark Ready'}
                   </button>
                 )
               )}

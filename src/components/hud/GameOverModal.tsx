@@ -1,4 +1,4 @@
-import { Crown, Eye, RotateCcw, Home, Sparkles } from 'lucide-react';
+import { Eye, RotateCcw, Home } from 'lucide-react';
 import { COLOR_PALETTE } from '@engine/types.ts';
 import type { LobbyPlayer, RoomInfo } from '@/lib/transport';
 
@@ -28,114 +28,102 @@ export function GameOverModal({
   const ranked = [...players].sort((a, b) => b.visibleScore - a.visibleScore);
   const winnerSet = new Set(room.winnerIds);
   const winners = ranked.filter((p) => winnerSet.has(p.id));
+  const topScore = Math.max(1, ranked[0]?.visibleScore ?? 0);
+  const winnerColor = winners.length === 1 ? COLOR_PALETTE[winners[0].color].hex : '#f7c41b';
 
-  // Collapsed floating bar while inspecting final dots on the board
+  // Slim bar while the board shows which dots survived
   if (inspecting) {
     return (
-      <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-cyan-500/40 bg-[#0d1018]/95 px-4 py-2.5 shadow-2xl backdrop-blur-md">
-        <Sparkles className="h-4 w-4 text-cyan-400" />
-        <span className="text-xs font-medium text-slate-200">
-          Highlighting all surviving visible dots on the mosaic
-        </span>
-        <button
-          type="button"
-          onClick={onToggleInspect}
-          className="rounded-lg bg-cyan-500 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-cyan-400"
-        >
-          Back to Results
+      <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 bg-white px-4 py-3 text-black shadow-[8px_8px_0_#162c9a]">
+        <span className="text-sm font-semibold">Ringed dots are the ones that scored.</span>
+        <button type="button" onClick={onToggleInspect} className="bg-sun px-3 py-1.5 text-sm font-extrabold">
+          Back to results
         </button>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-[#0f131d] p-6 shadow-2xl">
-        <div className="mb-5 text-center">
-          <div className="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400 ring-1 ring-amber-400/40">
-            <Crown className="h-6 w-6" />
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#162c9a]/70 p-4">
+      <div className="relative w-full max-w-md pt-20">
+        {/* Winner disc overlapping the panel, like the in-game turn badge */}
+        <div
+          className="absolute left-1/2 top-0 z-10 grid h-40 w-40 -translate-x-1/2 place-items-center rounded-full p-4 text-center text-black"
+          style={{ backgroundColor: winnerColor }}
+        >
+          <div className="text-2xl font-extrabold leading-tight">
+            {winners.length > 1 ? (
+              'Tie game'
+            ) : (
+              <>
+                <span className="line-clamp-2 break-words">{winners[0]?.displayName ?? 'Match'}</span>
+                wins
+              </>
+            )}
           </div>
-          <h2 className="text-2xl font-black tracking-tight text-white">
-            {winners.length > 1 ? 'Tie Game!' : `${winners[0]?.displayName ?? 'Match'} Wins!`}
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Final visible dots remaining uncovered across the board
+        </div>
+
+        <div className="bg-white px-6 pb-6 pt-24 text-black shadow-[10px_10px_0_#162c9a]">
+          <p className="mb-4 text-center text-sm font-medium text-neutral-600">
+            Final score is every dot still showing on the table.
           </p>
-        </div>
 
-        <div className="mb-5 space-y-2">
-          {ranked.map((p, index) => {
-            const palette = COLOR_PALETTE[p.color];
-            const isWinner = winnerSet.has(p.id);
-            return (
-              <div
-                key={p.id}
-                className="flex items-center justify-between rounded-xl border px-3.5 py-2.5"
-                style={{
-                  borderColor: isWinner ? palette.hex : 'rgba(51, 65, 85, 0.7)',
-                  backgroundColor: isWinner ? palette.softBg : 'rgba(15, 23, 42, 0.6)',
-                }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="w-5 font-mono text-xs font-bold text-slate-400">
-                    #{index + 1}
+          <ol className="space-y-3">
+            {ranked.map((p, index) => {
+              const palette = COLOR_PALETTE[p.color];
+              return (
+                <li key={p.id} className="grid grid-cols-[1.5rem_1fr_auto] items-center gap-x-3">
+                  <span className="text-sm font-extrabold">{index + 1}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-base font-bold">
+                    <span className="h-3.5 w-3.5 shrink-0" style={{ backgroundColor: palette.hex }} />
+                    <span className="truncate">{p.displayName}</span>
+                    {p.isBot && <span className="text-xs font-semibold text-neutral-500">bot</span>}
                   </span>
-                  <span
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: palette.hex }}
-                  />
-                  <span className="text-sm font-semibold text-white">{p.displayName}</span>
-                  {p.isBot && (
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
-                      BOT
-                    </span>
-                  )}
-                </div>
-                <span
-                  className="font-mono text-lg font-black tabular-nums"
-                  style={{ color: palette.text }}
+                  <span className="text-2xl font-extrabold tabular-nums">{p.visibleScore}</span>
+                  <div className="col-start-2 col-end-4 mt-1 h-2.5 bg-[#edeff5]">
+                    <div
+                      className="h-full"
+                      style={{ width: `${(p.visibleScore / topScore) * 100}%`, backgroundColor: palette.hex }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            <div className="flex gap-2.5">
+              {isHost ? (
+                <button
+                  type="button"
+                  onClick={onRematch}
+                  disabled={busy}
+                  className="flex flex-1 items-center justify-center gap-2 bg-sun px-4 py-3 text-sm font-extrabold disabled:opacity-50"
                 >
-                  {p.visibleScore} <span className="text-xs font-normal text-slate-400">pts</span>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onToggleInspect}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-white"
-          >
-            <Eye className="h-4 w-4 text-cyan-400" />
-            Inspect Board &amp; Highlight Visible Dots
-          </button>
-
-          <div className="flex gap-2">
-            {isHost ? (
+                  <RotateCcw className="h-4 w-4" />
+                  {busy ? 'Setting up…' : 'Play again'}
+                </button>
+              ) : (
+                <p className="flex flex-1 items-center justify-center bg-[#edeff5] px-3 py-3 text-sm font-semibold">
+                  Waiting for the host to start a rematch
+                </p>
+              )}
               <button
                 type="button"
-                onClick={onRematch}
-                disabled={busy}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
+                onClick={onLeave}
+                className="flex items-center justify-center gap-1.5 bg-black px-4 py-3 text-sm font-extrabold text-white"
               >
-                <RotateCcw className="h-4 w-4" />
-                {busy ? 'Resetting...' : 'Play Again'}
+                <Home className="h-4 w-4" />
+                Home
               </button>
-            ) : (
-              <div className="flex flex-1 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2.5 text-xs text-slate-400">
-                Waiting for host to start rematch...
-              </div>
-            )}
-
+            </div>
             <button
               type="button"
-              onClick={onLeave}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+              onClick={onToggleInspect}
+              className="flex items-center justify-center gap-2 border-2 border-black px-4 py-2.5 text-sm font-bold"
             >
-              <Home className="h-4 w-4" />
-              Home
+              <Eye className="h-4 w-4" />
+              See which dots scored
             </button>
           </div>
         </div>

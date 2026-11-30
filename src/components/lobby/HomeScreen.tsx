@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Bot, HelpCircle, Play, Plus, Users, X } from 'lucide-react';
+import { Bot, HelpCircle, Play, Plus, X } from 'lucide-react';
 import { STARTER_CARD } from '@engine/cards.ts';
 import type { TransportMode } from '@/lib/transport';
 import { TactaCardSvg } from '../board/TactaCardSvg';
@@ -38,129 +38,111 @@ export function HomeScreen({
   };
 
   return (
-    <div className="tacta-grid-bg relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-4">
-      {/* Decorative tilted background Tacta cards */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-25">
-        <svg className="h-full w-full" viewBox="-500 -350 1000 700" preserveAspectRatio="xMidYMid slice">
-          <TactaCardSvg cardDefId={STARTER_CARD.id} color="starter" x={-290} y={-110} rotationDeg={-18} />
-          <TactaCardSvg cardDefId="tacta_06" color="blue" x={-215} y={-20} rotationDeg={27} />
-          <TactaCardSvg cardDefId="tacta_12" color="purple" x={280} y={90} rotationDeg={15} flipped />
-          <TactaCardSvg cardDefId="tacta_18" color="pink" x={210} y={-125} rotationDeg={-30} />
-        </svg>
-      </div>
+    <div className="tacta-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden p-6">
+      {/* A few real cards scattered on the table */}
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        viewBox="-600 -360 1200 720"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden
+      >
+        <TactaCardSvg cardDefId={STARTER_CARD.id} color="starter" x={-470} y={-210} rotationDeg={-14} />
+        <TactaCardSvg cardDefId="tacta_06" color="red" x={-400} y={230} rotationDeg={22} />
+        <TactaCardSvg cardDefId="tacta_12" color="green" x={480} y={190} rotationDeg={-9} flipped />
+        <TactaCardSvg cardDefId="tacta_18" color="orange" x={440} y={-240} rotationDeg={31} />
+      </svg>
 
-      {/* Top status bar */}
-      <div className="relative z-10 mb-6 flex flex-wrap items-center justify-center gap-2">
+      <button
+        type="button"
+        onClick={onOpenHelp}
+        className="absolute right-5 top-5 z-10 flex items-center gap-1.5 bg-white px-3 py-2 text-sm font-bold text-black shadow-[5px_5px_0_#162c9a]"
+      >
+        <HelpCircle className="h-4 w-4" />
+        How to play
+      </button>
 
-        <button
-          type="button"
-          onClick={onOpenHelp}
-          className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1 text-xs font-medium text-slate-300 backdrop-blur-md transition hover:border-slate-500 hover:text-white"
-        >
-          <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
-          How to Play
-        </button>
-      </div>
-
-      {/* Main Card */}
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-slate-800/90 bg-[#0d1018]/92 p-7 shadow-2xl backdrop-blur-xl">
-        <div className="mb-6 text-center">
-          <h1 className="text-6xl font-extrabold tracking-tight text-white">tactica</h1>
-          <p className="mt-2 text-sm text-slate-300">
+      <div className="relative z-10 grid w-full max-w-4xl items-center gap-10 md:grid-cols-[1fr_400px]">
+        <div className="text-white">
+          <div className="mb-6 h-20 w-20 rounded-full bg-sun" aria-hidden />
+          <h1 className="text-7xl font-extrabold leading-[0.9] tracking-tight sm:text-8xl">tactica</h1>
+          <p className="mt-5 max-w-sm text-lg font-medium leading-relaxed">
             Overlap cards, cover your rivals' dots and keep the most of yours showing.
           </p>
         </div>
 
-        {error && (
-          <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-200">
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={onClearError}
-              className="rounded p-0.5 text-rose-300 hover:bg-rose-900/60"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+        <div className="bg-white p-6 text-black shadow-[10px_10px_0_#162c9a]">
+          {error && (
+            <div className="mb-4 flex items-center justify-between gap-2 bg-[#f0452f] px-3 py-2 text-sm font-semibold text-white">
+              <span>{error}</span>
+              <button type="button" onClick={onClearError} aria-label="Dismiss" className="p-0.5">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
-        {/* Display Name */}
-        <label className="mb-4 block">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Your Nickname
-          </span>
-          <input
-            type="text"
-            value={displayName}
-            maxLength={24}
-            onChange={(e) => onChangeDisplayName(e.target.value)}
-            placeholder="Enter nickname"
-            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm font-medium text-white outline-none transition focus:border-cyan-400"
-          />
-        </label>
-
-        {/* Primary Create Actions */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={onCreateRoom}
-            disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-            Create Lobby
-          </button>
-
-          <button
-            type="button"
-            onClick={onQuickSolo}
-            disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl border border-purple-500/50 bg-purple-500/15 px-4 py-3 text-sm font-bold text-purple-200 transition hover:bg-purple-500/25 disabled:opacity-50"
-          >
-            <Bot className="h-4 w-4" />
-            Solo vs Bot
-          </button>
-        </div>
-
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-800" />
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Or Join Match
-          </span>
-          <div className="h-px flex-1 bg-slate-800" />
-        </div>
-
-        {/* Join by Code */}
-        <form onSubmit={handleJoin} className="flex gap-2">
-          <div className="relative flex-1">
-            <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-bold">Your nickname</span>
             <input
               type="text"
-              value={roomCode}
-              maxLength={6}
-              onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-              placeholder="ROOM CODE"
-              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 py-2.5 pl-9 pr-3 font-mono text-sm font-bold uppercase tracking-widest text-white outline-none transition placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-cyan-400"
+              value={displayName}
+              maxLength={24}
+              onChange={(e) => onChangeDisplayName(e.target.value)}
+              placeholder="Enter nickname"
+              className="w-full border-2 border-black bg-white px-3 py-2.5 text-base font-semibold outline-none focus:bg-[#fff8dc]"
             />
+          </label>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={onCreateRoom}
+              disabled={busy}
+              className="flex items-center justify-center gap-2 bg-sun px-4 py-3 text-sm font-extrabold disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" />
+              Create lobby
+            </button>
+            <button
+              type="button"
+              onClick={onQuickSolo}
+              disabled={busy}
+              className="flex items-center justify-center gap-2 bg-black px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50"
+            >
+              <Bot className="h-4 w-4" />
+              Solo vs bot
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={busy || roomCode.trim().length < 4}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            Join
-          </button>
-        </form>
 
-        {transportMode === 'local' && (
-          <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-500">
-            Tip: Open a second tab in this browser and join with your room code to test multi-player
-            sync locally, or connect Supabase for internet play.
-          </p>
-        )}
+          <form onSubmit={handleJoin} className="mt-6 border-t-2 border-black pt-5">
+            <span className="mb-1.5 block text-sm font-bold">Join a friend's game</span>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={roomCode}
+                maxLength={6}
+                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                placeholder="ROOM CODE"
+                aria-label="Room code"
+                className="min-w-0 flex-1 border-2 border-black bg-white px-3 py-2.5 text-base font-extrabold uppercase tracking-[0.2em] outline-none placeholder:font-semibold placeholder:tracking-normal placeholder:text-neutral-400 focus:bg-[#fff8dc]"
+              />
+              <button
+                type="submit"
+                disabled={busy || roomCode.trim().length < 4}
+                className="flex items-center gap-1.5 border-2 border-black px-4 text-sm font-extrabold disabled:opacity-40"
+              >
+                <Play className="h-4 w-4" />
+                Join
+              </button>
+            </div>
+          </form>
+
+          {transportMode === 'local' && (
+            <p className="mt-4 text-xs font-medium leading-relaxed text-neutral-600">
+              Offline mode: open a second tab and join with your room code to play against yourself.
+            </p>
+          )}
+        </div>
       </div>
-
     </div>
   );
 }
